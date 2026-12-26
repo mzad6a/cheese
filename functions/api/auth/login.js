@@ -1,6 +1,6 @@
 import {
   json, readJson, checkOrigin, clientIp, nowSec, sanitizeRedirect,
-  verifyPassword, createSession, sessionCookie,
+  verifyPassword, createSession, sessionCookie, selfUser,
   countAttempts, recordAttempt, clearAttempts, SESSION_TTL
 } from '../../_lib/auth.js';
 import { verifyTurnstile } from '../../_lib/turnstile.js';
@@ -53,7 +53,7 @@ export async function onRequestPost({ request, env }) {
 
     /* ---------- 校验账号密码 ---------- */
     const user = await env.DB.prepare(
-      'SELECT id, username, nickname, password_hash FROM users WHERE username = ? COLLATE NOCASE'
+      'SELECT id, username, nickname, avatar, signature, created_at, password_hash FROM users WHERE username = ? COLLATE NOCASE'
     ).bind(username).first();
 
     let passwordOk = false;
@@ -68,7 +68,7 @@ export async function onRequestPost({ request, env }) {
     await clearAttempts(env, 'login_fail', userKey);
     const session = await createSession(env, user.id, request);
     return json(
-      { ok: true, user: { id: user.id, username: user.username, nickname: user.nickname }, redirect },
+      { ok: true, user: selfUser(user), redirect },
       200,
       { 'Set-Cookie': sessionCookie(session.token, SESSION_TTL, request.url) }
     );

@@ -1,8 +1,11 @@
 -- 用户（username 登录用、不可修改；nickname 展示用、可修改；两者都不能重复）
+-- id 同时作为公开的「用户编号」，用户主页地址为 /user/{id}
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL UNIQUE COLLATE NOCASE,
   nickname TEXT NOT NULL COLLATE NOCASE,
+  avatar TEXT NOT NULL DEFAULT '',
+  signature TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );

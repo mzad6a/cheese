@@ -1,7 +1,7 @@
 import {
   json, readJson, checkOrigin, clientIp, nowSec,
   validateUsername, validateNickname, validatePassword, sanitizeRedirect,
-  hashPassword, createSession, sessionCookie,
+  hashPassword, createSession, sessionCookie, selfUser,
   countAttempts, recordAttempt, SESSION_TTL
 } from '../../_lib/auth.js';
 import { verifyTurnstile } from '../../_lib/turnstile.js';
@@ -94,7 +94,7 @@ export async function onRequestPost({ request, env }) {
     /* ---------- 自动登录 ---------- */
     const session = await createSession(env, userId, request);
     return json(
-      { ok: true, user: { id: userId, username, nickname }, redirect },
+      { ok: true, user: selfUser({ id: userId, username, nickname, avatar: '', signature: '', created_at: now }), redirect },
       201,
       { 'Set-Cookie': sessionCookie(session.token, SESSION_TTL, request.url) }
     );

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>用户主页</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, #1e3a8a 0%, #0b1220 60%);
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: 12px;
+    padding-bottom: 40px;
+    -webkit-user-select: none;
+    user-select: none;
+    overscroll-behavior: none;
+  }
+  .app { max-width: 680px; margin: 0 auto; }
+  .hidden { display: none !important; }
+
+  /* 顶部栏 */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 8px 0 14px;
+  }
+  .topbar h1 {
+    margin: 0;
+    flex: 1;
+    text-align: center;
+    font-size: 21px;
+    letter-spacing: 2px;
+  }
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 88px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #cbd5e1;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all .15s;
+  }
+  .back-btn:hover { background: rgba(255,255,255,0.12); color: #f1f5f9; }
+  .back-btn:active { transform: scale(0.95); }
+
+  .loading-hint {
+    text-align: center;
+    color: #64748b;
+    font-size: 13px;
+    padding: 36px 0;
+  }
+
+  /* 用户资料卡片 */
+  .profile-card {
+    max-width: 430px;
+    margin: 18px auto 0;
+    padding: 24px 20px 22px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+    animation: fadeUp 0.3s ease-out;
+  }
+  .profile-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .profile-avatar {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #1e3a8a, #0f172a);
+    border: 2px solid rgba(255,255,255,0.18);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+    font-size: 44px;
+    line-height: 1;
+  }
+  .profile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .profile-main { flex: 1; min-width: 0; }
+  .profile-nickname {
+    margin: 0 0 9px;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: #f8fafc;
+    word-break: break-all;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .profile-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .profile-no {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(59,130,246,0.18);
+    border: 1px solid rgba(59,130,246,0.35);
+    color: #93c5fd;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .3px;
+  }
+  .profile-joined {
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  .profile-sig-wrap {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .sig-label {
+    display: block;
+    font-size: 12px;
+    color: #94a3b8;
+    letter-spacing: .5px;
+    margin-bottom: 8px;
+  }
+  .profile-signature {
+    margin: 0;
+    min-height: 24px;
+    font-size: 14.5px;
+    line-height: 1.75;
+    color: #e2e8f0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .profile-signature.empty { color: #64748b; }
+
+  .profile-tip {
+    max-width: 430px;
+    margin: 14px auto 0;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #64748b;
+  }
+  .profile-tip a { color: #93c5fd; text-decoration: none; }
+  .profile-tip a:hover { text-decoration: underline; }
+
+  /* 错误提示 */
+  .error-card {
+    max-width: 430px;
+    margin: 18px auto 0;
+    padding: 26px 20px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    text-align: center;
+    animation: fadeUp 0.3s ease-out;
+  }
+  .error-icon { font-size: 40px; line-height: 1; margin-bottom: 12px; }
+  .error-text { margin: 0 0 18px; font-size: 14px; line-height: 1.7; color: #cbd5e1; }
+  .back-home-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 22px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-decoration: none;
+    box-shadow: 0 4px 14px rgba(37,99,235,0.35);
+  }
+  .back-home-btn:hover { box-shadow: 0 6px 18px rgba(37,99,235,0.5); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <a href="/games/" class="back-btn">← 大厅</a>
+    <h1>👤 用户主页</h1>
+    <a id="settingsLink" href="/user/" class="back-btn hidden">⚙ 设置</a>
+  </div>
+
+  <div id="loading" class="loading-hint">加载中…</div>
+
+  <div id="errorCard" class="error-card hidden">
+    <div class="error-icon">🕵️</div>
+    <p id="errorText" class="error-text">用户不存在</p>
+    <a href="/games/" class="back-home-btn">返回大厅</a>
+  </div>
+
+  <div id="profileCard" class="hidden">
+    <section class="profile-card">
+      <div class="profile-top">
+        <div id="profileAvatar" class="profile-avatar" aria-label="头像">👤</div>
+        <div class="profile-main">
+          <h2 id="profileNickname" class="profile-nickname">—</h2>
+          <div class="profile-meta">
+            <span id="profileNo" class="profile-no">#—</span>
+            <span id="profileJoined" class="profile-joined"></span>
+          </div>
+        </div>
+      </div>
+      <div class="profile-sig-wrap">
+        <span class="sig-label">个性签名</span>
+        <p id="profileSignature" class="profile-signature empty">这个人很懒，还没有写个性签名~</p>
+      </div>
+    </section>
+    <p class="profile-tip">这是 <span id="tipNickname"></span> 的用户主页 · <a href="/games/">去游戏大厅</a></p>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var loading = document.getElementById('loading');
+  var errorCard = document.getElementById('errorCard');
+  var errorText = document.getElementById('errorText');
+  var profileCard = document.getElementById('profileCard');
+  var profileAvatar = document.getElementById('profileAvatar');
+  var profileNickname = document.getElementById('profileNickname');
+  var profileNo = document.getElementById('profileNo');
+  var profileJoined = document.getElementById('profileJoined');
+  var profileSignature = document.getElementById('profileSignature');
+  var tipNickname = document.getElementById('tipNickname');
+  var settingsLink = document.getElementById('settingsLink');
+
+  function showError(text) {
+    loading.classList.add('hidden');
+    profileCard.classList.add('hidden');
+    errorText.textContent = text;
+    errorCard.classList.remove('hidden');
+  }
+
+  // 地址必须是 /user/用户编号
+  var m = /^\/user\/(\d{1,12})\/?$/.exec(location.pathname);
+  if (!m) {
+    showError('用户不存在');
+    return;
+  }
+  var userId = m[1];
+  if (!Number.isSafeInteger(Number(userId)) || Number(userId) <= 0) {
+    showError('用户不存在');
+    return;
+  }
+
+  function renderAvatar(avatar) {
+    profileAvatar.innerHTML = '';
+    if (avatar && avatar.indexOf('data:image/') === 0) {
+      var img = document.createElement('img');
+      img.src = avatar;
+      img.alt = '头像';
+      profileAvatar.appendChild(img);
+    } else {
+      profileAvatar.textContent = avatar || '👤';
+    }
+  }
+
+  function formatJoined(createdAt) {
+    var sec = Number(createdAt);
+    if (!Number.isFinite(sec) || sec <= 0) return '';
+    var d = new Date(sec * 1000);
+    if (Number.isNaN(d.getTime())) return '';
+    try {
+      return '加入于 ' + d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+    } catch (e) {
+      return '加入于 ' + d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    }
+  }
+
+  fetch('/api/user/' + encodeURIComponent(userId), { cache: 'no-store', credentials: 'same-origin' })
+    .then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (data) {
+        return { status: r.status, data: data };
+      });
+    })
+    .then(function (res) {
+      if (res.status === 404 || !res.data || !res.data.ok || !res.data.user) {
+        if (res.status >= 500) showError('加载失败，请稍后再试');
+        else showError('用户不存在');
+        return;
+      }
+      var user = res.data.user;
+      renderAvatar(user.avatar);
+      profileNickname.textContent = user.nickname;
+      tipNickname.textContent = user.nickname;
+      profileNo.textContent = '用户编号 #' + user.id;
+      profileJoined.textContent = formatJoined(user.createdAt);
+      profileJoined.style.display = profileJoined.textContent ? '' : 'none';
+
+      var sig = user.signature || '';
+      profileSignature.textContent = sig || '这个人很懒，还没有写个性签名~';
+      profileSignature.classList.toggle('empty', !sig);
+
+      document.title = user.nickname + ' 的主页';
+
+      loading.classList.add('hidden');
+      profileCard.classList.remove('hidden');
+
+      // 如果这是自己的主页，右上角显示「设置」入口
+      fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
+        .then(function (r) { return r.json().catch(function () { return null; }); })
+        .then(function (data) {
+          if (data && data.ok && data.user && String(data.user.id) === String(user.id)) {
+            settingsLink.href = '/user/';
+            settingsLink.classList.remove('hidden');
+          }
+        })
+        .catch(function () { /* 未登录或接口不可用时保持隐藏 */ });
+    })
+    .catch(function () {
+      showError('加载失败，请检查网络后重试');
+    });
+})();
+</script>
+</body>
+</html>

@@ -54,11 +54,11 @@
     font-family: inherit;
     text-decoration: none;
     cursor: pointer;
+    flex-shrink: 0;
     transition: all .15s;
   }
   .back-btn:hover { background: rgba(255,255,255,0.12); color: #f1f5f9; }
   .back-btn:active { transform: scale(0.95); }
-  .topbar-spacer { width: 88px; height: 36px; flex-shrink: 0; }
 
   .loading-hint {
     text-align: center;
@@ -67,25 +67,51 @@
     padding: 36px 0;
   }
 
-  /* 卡片 */
+  /* 可折叠卡片 */
   .card {
     max-width: 430px;
     margin: 14px auto 0;
-    padding: 20px;
+    padding: 0;
     border-radius: 16px;
     background: rgba(255,255,255,0.05);
     border: 1px solid rgba(255,255,255,0.08);
     box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+    overflow: hidden;
     animation: fadeUp 0.3s ease-out;
   }
   .card:first-child { margin-top: 18px; }
-  .card-title {
-    margin: 0 0 6px;
+  .card-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 16px 20px;
+    border: none;
+    background: transparent;
+    color: #f1f5f9;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    outline: none;
+    transition: background .15s;
+  }
+  .card-head:hover { background: rgba(255,255,255,0.04); }
+  .card-head:focus-visible { box-shadow: inset 0 0 0 2px rgba(59,130,246,0.6); }
+  .card-head-title {
     font-size: 15.5px;
     font-weight: 700;
     letter-spacing: 1px;
-    color: #f1f5f9;
   }
+  .card-chevron {
+    color: #94a3b8;
+    font-size: 13px;
+    line-height: 1;
+    transition: transform .2s;
+  }
+  .card.collapsed .card-chevron { transform: rotate(-90deg); }
+  .card-body { padding: 0 20px 20px; }
+  .card.collapsed .card-body { display: none; }
   .card-desc {
     margin: 0;
     font-size: 12px;
@@ -95,7 +121,7 @@
 
   /* 字段 */
   .field { margin-top: 16px; }
-  .field:first-of-type { margin-top: 12px; }
+  .card-body > .field:first-child { margin-top: 2px; }
   .field-label {
     display: block;
     font-size: 12.5px;
@@ -110,9 +136,9 @@
     color: #64748b;
   }
   input[type="text"],
-  input[type="password"] {
+  input[type="password"],
+  textarea {
     width: 100%;
-    height: 46px;
     padding: 0 14px;
     border-radius: 10px;
     border: 1px solid rgba(255,255,255,0.12);
@@ -125,8 +151,16 @@
     -webkit-user-select: text;
     user-select: text;
   }
-  input::placeholder { color: #475569; }
-  input:focus {
+  input[type="text"],
+  input[type="password"] { height: 46px; }
+  textarea {
+    min-height: 70px;
+    padding: 11px 14px;
+    line-height: 1.6;
+    resize: vertical;
+  }
+  input::placeholder, textarea::placeholder { color: #475569; }
+  input:focus, textarea:focus {
     border-color: #3b82f6;
     box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
   }
@@ -144,6 +178,114 @@
     -webkit-user-select: text;
     user-select: text;
   }
+
+  /* 用户编号一行 */
+  .user-no-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .user-no-row .readonly-value {
+    flex: 0 0 104px;
+    width: auto;
+    text-align: center;
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+  .mini-link {
+    color: #93c5fd;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    letter-spacing: .3px;
+  }
+  .mini-link:hover { color: #bfdbfe; text-decoration: underline; }
+
+  /* 头像 */
+  .avatar-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .avatar-preview {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #1e3a8a, #0f172a);
+    border: 1px solid rgba(255,255,255,0.18);
+    font-size: 38px;
+    line-height: 1;
+  }
+  .avatar-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .avatar-actions { flex: 1; min-width: 0; }
+  .avatar-actions .field-note { margin-top: 8px; }
+  .small-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 9px;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.07);
+    color: #e2e8f0;
+    font-size: 13.5px;
+    font-weight: 600;
+    font-family: inherit;
+    letter-spacing: .5px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, opacity .15s, transform .1s;
+  }
+  .small-btn:hover { background: rgba(255,255,255,0.13); border-color: rgba(255,255,255,0.24); }
+  .small-btn:active { transform: scale(0.97); }
+  .small-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .avatar-presets {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 7px;
+    margin-top: 14px;
+  }
+  .avatar-preset {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(11,18,32,0.45);
+    font-size: 21px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    transition: background .15s, border-color .15s, box-shadow .15s, transform .1s;
+  }
+  .avatar-preset:hover { background: rgba(255,255,255,0.1); }
+  .avatar-preset:active { transform: scale(0.94); }
+  .avatar-preset:disabled { opacity: 0.55; cursor: not-allowed; }
+  .avatar-preset.selected {
+    border-color: #3b82f6;
+    background: rgba(59,130,246,0.25);
+    box-shadow: 0 0 0 2px rgba(59,130,246,0.35);
+  }
+
+  .field-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .field-foot .field-note { margin-top: 6px; }
+  .char-count { margin-top: 6px; font-size: 11.5px; color: #64748b; flex-shrink: 0; }
 
   .pw-wrap { position: relative; }
   .pw-wrap input { padding-right: 48px; }
@@ -266,65 +408,114 @@
   <div class="topbar">
     <a href="/games/" class="back-btn">← 大厅</a>
     <h1>👤 账号设置</h1>
-    <span class="topbar-spacer"></span>
+    <a id="topHomeLink" href="/user/" class="back-btn hidden">🏠 主页</a>
   </div>
 
   <div id="loading" class="loading-hint">加载中…</div>
   <div id="loadError" class="form-msg error hidden" style="max-width:430px;margin-left:auto;margin-right:auto;"></div>
 
   <div id="page" class="hidden">
-    <!-- 账号信息 -->
-    <section class="card">
-      <h2 class="card-title">账号信息</h2>
-      <div class="field">
-        <span class="field-label">用户名</span>
-        <div id="usernameText" class="readonly-value">—</div>
-        <div class="field-note">用于登录，注册后不可修改</div>
+    <!-- 账号信息（默认展开） -->
+    <section class="card" id="cardInfo">
+      <button type="button" class="card-head" id="toggleInfo" aria-expanded="true" aria-controls="bodyInfo">
+        <span class="card-head-title">账号信息</span>
+        <span class="card-chevron">▾</span>
+      </button>
+      <div class="card-body" id="bodyInfo">
+        <div class="field">
+          <span class="field-label">用户名</span>
+          <div id="usernameText" class="readonly-value">—</div>
+          <div class="field-note">用于登录，注册后不可修改</div>
+        </div>
+        <div class="field">
+          <span class="field-label">用户编号</span>
+          <div class="user-no-row">
+            <div id="userNoText" class="readonly-value">—</div>
+            <a id="myHomeLink" class="mini-link" href="/user/">查看我的主页 →</a>
+          </div>
+          <div class="field-note">别人可以通过地址 /user/用户编号 访问你的主页</div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">头像</span>
+          <div class="avatar-row">
+            <div id="avatarPreview" class="avatar-preview" aria-label="当前头像">👤</div>
+            <div class="avatar-actions">
+              <button type="button" id="avatarUploadBtn" class="small-btn">上传图片</button>
+              <input type="file" id="avatarFile" accept="image/jpeg,image/png,image/webp" hidden>
+              <div class="field-note">支持 JPG / PNG / WebP，自动裁剪为正方形并压缩（160×160）</div>
+            </div>
+          </div>
+          <div id="avatarPresets" class="avatar-presets"></div>
+          <div id="avatarMsg" class="form-msg hidden"></div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="nicknameInput">昵称</label>
+          <input id="nicknameInput" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="2~20 位中文、字母、数字或下划线">
+          <div class="field-note">用于展示，可修改；只能包含中文、字母、数字和下划线，不能与其他用户重复</div>
+          <div id="nicknameMsg" class="form-msg hidden"></div>
+          <button id="nicknameSave" type="button" class="submit-btn">保存昵称</button>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="signatureInput">个性签名</label>
+          <textarea id="signatureInput" maxlength="60" rows="2" spellcheck="false" placeholder="介绍一下自己吧（最多 60 个字，可留空）"></textarea>
+          <div class="field-foot">
+            <span class="field-note">会显示在你的用户主页上</span>
+            <span id="signatureCount" class="char-count">0/60</span>
+          </div>
+          <div id="signatureMsg" class="form-msg hidden"></div>
+          <button id="signatureSave" type="button" class="submit-btn">保存个性签名</button>
+        </div>
       </div>
-      <div class="field">
-        <label class="field-label" for="nicknameInput">昵称</label>
-        <input id="nicknameInput" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="2~20 位中文、字母、数字或下划线">
-        <div class="field-note">用于展示，可修改；只能包含中文、字母、数字和下划线，不能与其他用户重复</div>
-      </div>
-      <div id="nicknameMsg" class="form-msg hidden"></div>
-      <button id="nicknameSave" type="button" class="submit-btn">保存昵称</button>
     </section>
 
-    <!-- 修改密码 -->
-    <section class="card">
-      <h2 class="card-title">修改密码</h2>
-      <p class="card-desc">修改成功后，其他设备上的登录会全部失效。</p>
-      <div class="field">
-        <label class="field-label" for="currentPassword">当前密码</label>
-        <div class="pw-wrap">
-          <input id="currentPassword" type="password" autocomplete="current-password" maxlength="72" placeholder="输入当前密码">
-          <button type="button" class="pw-toggle" data-target="currentPassword" aria-label="显示密码">👁</button>
+    <!-- 修改密码（默认折叠） -->
+    <section class="card collapsed" id="cardPassword">
+      <button type="button" class="card-head" id="togglePassword" aria-expanded="false" aria-controls="bodyPassword">
+        <span class="card-head-title">修改密码</span>
+        <span class="card-chevron">▾</span>
+      </button>
+      <div class="card-body" id="bodyPassword">
+        <p class="card-desc">修改成功后，其他设备上的登录会全部失效。</p>
+        <div class="field">
+          <label class="field-label" for="currentPassword">当前密码</label>
+          <div class="pw-wrap">
+            <input id="currentPassword" type="password" autocomplete="current-password" maxlength="72" placeholder="输入当前密码">
+            <button type="button" class="pw-toggle" data-target="currentPassword" aria-label="显示密码">👁</button>
+          </div>
         </div>
-      </div>
-      <div class="field">
-        <label class="field-label" for="newPassword">新密码</label>
-        <div class="pw-wrap">
-          <input id="newPassword" type="password" autocomplete="new-password" maxlength="72" placeholder="8~72 位，建议字母和数字混合">
-          <button type="button" class="pw-toggle" data-target="newPassword" aria-label="显示密码">👁</button>
+        <div class="field">
+          <label class="field-label" for="newPassword">新密码</label>
+          <div class="pw-wrap">
+            <input id="newPassword" type="password" autocomplete="new-password" maxlength="72" placeholder="8~72 位，建议字母和数字混合">
+            <button type="button" class="pw-toggle" data-target="newPassword" aria-label="显示密码">👁</button>
+          </div>
         </div>
-      </div>
-      <div class="field">
-        <label class="field-label" for="newPassword2">确认新密码</label>
-        <div class="pw-wrap">
-          <input id="newPassword2" type="password" autocomplete="new-password" maxlength="72" placeholder="再输入一次新密码">
-          <button type="button" class="pw-toggle" data-target="newPassword2" aria-label="显示密码">👁</button>
+        <div class="field">
+          <label class="field-label" for="newPassword2">确认新密码</label>
+          <div class="pw-wrap">
+            <input id="newPassword2" type="password" autocomplete="new-password" maxlength="72" placeholder="再输入一次新密码">
+            <button type="button" class="pw-toggle" data-target="newPassword2" aria-label="显示密码">👁</button>
+          </div>
         </div>
+        <div id="passwordMsg" class="form-msg hidden"></div>
+        <button id="passwordSave" type="button" class="submit-btn">修改密码</button>
       </div>
-      <div id="passwordMsg" class="form-msg hidden"></div>
-      <button id="passwordSave" type="button" class="submit-btn">修改密码</button>
     </section>
 
-    <!-- 登录凭证 -->
-    <section class="card">
-      <h2 class="card-title">登录凭证</h2>
-      <p class="card-desc">登录凭证是保存在本机浏览器 Cookie 中的自动登录令牌。重置后，所有其他设备上的登录会立即失效，当前设备会换发新的凭证并保持登录。</p>
-      <div id="resetMsg" class="form-msg hidden"></div>
-      <button id="resetCred" type="button" class="secondary-btn">重置登录凭证</button>
+    <!-- 登录凭证（默认折叠） -->
+    <section class="card collapsed" id="cardCredential">
+      <button type="button" class="card-head" id="toggleCredential" aria-expanded="false" aria-controls="bodyCredential">
+        <span class="card-head-title">登录凭证</span>
+        <span class="card-chevron">▾</span>
+      </button>
+      <div class="card-body" id="bodyCredential">
+        <p class="card-desc">登录凭证是保存在本机浏览器 Cookie 中的自动登录令牌。重置后，所有其他设备上的登录会立即失效，当前设备会换发新的凭证并保持登录。</p>
+        <div id="resetMsg" class="form-msg hidden"></div>
+        <button id="resetCred" type="button" class="secondary-btn">重置登录凭证</button>
+      </div>
     </section>
 
     <button id="logoutBtn" type="button" class="logout-btn">退出登录</button>
@@ -336,10 +527,11 @@
 (function () {
   'use strict';
 
-  /* ---------------- 昵称校验（与服务端保持同一套规则） ---------------- */
+  /* ---------------- 校验（与服务端保持同一套规则） ---------------- */
 
   var NICKNAME_RE = /^[A-Za-z0-9_\u4e00-\u9fff]{2,20}$/;
   var INVISIBLE_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/;
+  var SIGNATURE_INVISIBLE_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/;
 
   function checkNickname(value) {
     var fallback = '昵称只能包含中文、字母、数字和下划线，长度 2~20 位';
@@ -350,15 +542,44 @@
     return { ok: true };
   }
 
+  function sigLength(s) {
+    return Array.from(s).length;
+  }
+
+  // 与后端 validateSignature 一致：先去首尾空白，再检查不可见字符和长度
+  function checkSignature(value) {
+    if (typeof value !== 'string') return { ok: false, message: '个性签名格式不正确' };
+    var v = value.trim();
+    if (SIGNATURE_INVISIBLE_RE.test(v)) return { ok: false, message: '个性签名不能包含换行、控制字符或零宽空格等不可见字符' };
+    if (sigLength(v) > 60) return { ok: false, message: '个性签名最多 60 个字' };
+    return { ok: true, value: v };
+  }
+
+  /* ---------------- 预设头像（与服务端一致） ---------------- */
+
+  var AVATAR_PRESETS = ['🐱', '🐶', '🐼', '🦊', '🐸', '🐵', '🦁', '🐯', '🐰', '🐨', '🐷', '🐧', '🦄', '🐙', '🐳', '⭐'];
+
   /* ---------------- DOM ---------------- */
 
   var loading = document.getElementById('loading');
   var loadError = document.getElementById('loadError');
   var page = document.getElementById('page');
+  var topHomeLink = document.getElementById('topHomeLink');
   var usernameText = document.getElementById('usernameText');
+  var userNoText = document.getElementById('userNoText');
+  var myHomeLink = document.getElementById('myHomeLink');
+  var avatarPreview = document.getElementById('avatarPreview');
+  var avatarPresets = document.getElementById('avatarPresets');
+  var avatarUploadBtn = document.getElementById('avatarUploadBtn');
+  var avatarFile = document.getElementById('avatarFile');
+  var avatarMsg = document.getElementById('avatarMsg');
   var nicknameInput = document.getElementById('nicknameInput');
   var nicknameSave = document.getElementById('nicknameSave');
   var nicknameMsg = document.getElementById('nicknameMsg');
+  var signatureInput = document.getElementById('signatureInput');
+  var signatureCount = document.getElementById('signatureCount');
+  var signatureSave = document.getElementById('signatureSave');
+  var signatureMsg = document.getElementById('signatureMsg');
   var currentPassword = document.getElementById('currentPassword');
   var newPassword = document.getElementById('newPassword');
   var newPassword2 = document.getElementById('newPassword2');
@@ -370,8 +591,9 @@
   var logoutMsg = document.getElementById('logoutMsg');
 
   var currentUser = null;
+  var avatarBusy = false;
 
-  /* ---------------- 消息 / 按钮状态 ---------------- */
+  /* ---------------- 消息 ---------------- */
 
   function showMsg(el, text, type) {
     el.textContent = text;
@@ -382,6 +604,16 @@
     el.className = 'form-msg hidden';
     el.textContent = '';
   }
+
+  /* ---------------- 折叠 / 收起 ---------------- */
+
+  document.querySelectorAll('.card-head').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var card = btn.closest('.card');
+      var collapsed = card.classList.toggle('collapsed');
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    });
+  });
 
   /* ---------------- 密码显示 / 隐藏 ---------------- */
 
@@ -396,14 +628,158 @@
     });
   });
 
+  /* ---------------- 头像 ---------------- */
+
+  function renderAvatar() {
+    var avatar = (currentUser && currentUser.avatar) ? currentUser.avatar : '';
+    avatarPreview.innerHTML = '';
+    if (avatar.indexOf('data:image/') === 0) {
+      var img = document.createElement('img');
+      img.src = avatar;
+      img.alt = '当前头像';
+      avatarPreview.appendChild(img);
+    } else {
+      avatarPreview.textContent = avatar || '👤';
+    }
+    avatarPresets.querySelectorAll('.avatar-preset').forEach(function (btn) {
+      var val = btn.getAttribute('data-value');
+      var selected = (val === '') ? (avatar === '') : (avatar === val);
+      btn.classList.toggle('selected', selected);
+      btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+  }
+
+  function setAvatarBusy(busy) {
+    avatarBusy = busy;
+    avatarUploadBtn.disabled = busy;
+    avatarUploadBtn.textContent = busy ? '处理中…' : '上传图片';
+    avatarPresets.querySelectorAll('.avatar-preset').forEach(function (btn) { btn.disabled = busy; });
+  }
+
+  function addPresetButton(value, text, label) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'avatar-preset';
+    btn.setAttribute('data-value', value);
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    btn.textContent = text;
+    btn.addEventListener('click', function () {
+      if (avatarBusy) return;
+      saveAvatar(value);
+    });
+    avatarPresets.appendChild(btn);
+  }
+
+  function buildAvatarPresets() {
+    avatarPresets.innerHTML = '';
+    addPresetButton('', '👤', '默认头像');
+    AVATAR_PRESETS.forEach(function (emoji) {
+      addPresetButton(emoji, emoji, '预设头像 ' + emoji);
+    });
+  }
+
+  function saveAvatar(value) {
+    if (avatarBusy) return;
+    hideMsg(avatarMsg);
+    setAvatarBusy(true);
+
+    fetch('/api/auth/avatar', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ avatar: value })
+    })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        setAvatarBusy(false);
+        if (data && data.ok) {
+          currentUser = data.user;
+          renderAvatar();
+          showMsg(avatarMsg, data.unchanged ? '头像没有变化' : (data.user.avatar ? '头像已更新' : '已恢复默认头像'), 'ok');
+        } else {
+          showMsg(avatarMsg, (data && data.message) || '保存失败，请稍后再试', 'error');
+        }
+      })
+      .catch(function () {
+        setAvatarBusy(false);
+        showMsg(avatarMsg, '网络异常，请检查网络后重试', 'error');
+      });
+  }
+
+  avatarUploadBtn.addEventListener('click', function () {
+    if (!avatarBusy) avatarFile.click();
+  });
+
+  avatarFile.addEventListener('change', function () {
+    var file = avatarFile.files && avatarFile.files[0];
+    avatarFile.value = '';
+    if (!file) return;
+    if (['image/jpeg', 'image/png', 'image/webp'].indexOf(file.type) === -1) {
+      showMsg(avatarMsg, '只支持 JPG、PNG 或 WebP 图片', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showMsg(avatarMsg, '图片不能超过 5MB', 'error');
+      return;
+    }
+
+    hideMsg(avatarMsg);
+    setAvatarBusy(true);
+    var objUrl = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      try {
+        if (!img.naturalWidth || !img.naturalHeight) throw new Error('bad image');
+        var size = 160;
+        var canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        var ctx = canvas.getContext('2d');
+        // 透明背景填深色，统一输出 JPEG（体积小）
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, size, size);
+        var scale = Math.max(size / img.naturalWidth, size / img.naturalHeight);
+        var w = img.naturalWidth * scale;
+        var h = img.naturalHeight * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        var dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        URL.revokeObjectURL(objUrl);
+        setAvatarBusy(false);
+        if (dataUrl.length > 60000) {
+          showMsg(avatarMsg, '图片处理后仍然太大，请换一张简单一点的图片', 'error');
+          return;
+        }
+        saveAvatar(dataUrl);
+      } catch (err) {
+        URL.revokeObjectURL(objUrl);
+        setAvatarBusy(false);
+        showMsg(avatarMsg, '图片处理失败，请换一张图片重试', 'error');
+      }
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(objUrl);
+      setAvatarBusy(false);
+      showMsg(avatarMsg, '图片读取失败，请换一张图片重试', 'error');
+    };
+    img.src = objUrl;
+  });
+
   /* ---------------- 初始化：读取当前账号 ---------------- */
 
   function showLoadError() {
     loading.classList.add('hidden');
     page.classList.add('hidden');
+    topHomeLink.classList.add('hidden');
     loadError.textContent = '加载账号信息失败，请检查网络后重试';
     loadError.className = 'form-msg error';
   }
+
+  function updateSignatureCount() {
+    signatureCount.textContent = sigLength(signatureInput.value.trim()) + '/60';
+  }
+
+  buildAvatarPresets();
 
   fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
     .then(function (r) {
@@ -419,7 +795,14 @@
       if (res.data && res.data.ok && res.data.user) {
         currentUser = res.data.user;
         usernameText.textContent = currentUser.username;
+        userNoText.textContent = '#' + currentUser.id;
+        myHomeLink.href = '/user/' + currentUser.id;
+        topHomeLink.href = '/user/' + currentUser.id;
+        topHomeLink.classList.remove('hidden');
         nicknameInput.value = currentUser.nickname;
+        signatureInput.value = currentUser.signature || '';
+        updateSignatureCount();
+        renderAvatar();
         loading.classList.add('hidden');
         page.classList.remove('hidden');
       } else {
@@ -467,6 +850,51 @@
         nicknameSave.disabled = false;
         nicknameSave.textContent = '保存昵称';
         showMsg(nicknameMsg, '网络异常，请检查网络后重试', 'error');
+      });
+  });
+
+  /* ---------------- 修改个性签名 ---------------- */
+
+  signatureInput.addEventListener('input', updateSignatureCount);
+
+  signatureSave.addEventListener('click', function () {
+    if (signatureSave.disabled) return;
+    hideMsg(signatureMsg);
+
+    var check = checkSignature(signatureInput.value);
+    if (!check.ok) {
+      showMsg(signatureMsg, check.message, 'error');
+      signatureInput.focus();
+      return;
+    }
+
+    signatureSave.disabled = true;
+    signatureSave.textContent = '保存中…';
+
+    fetch('/api/auth/signature', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ signature: check.value })
+    })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        signatureSave.disabled = false;
+        signatureSave.textContent = '保存个性签名';
+        if (data && data.ok) {
+          currentUser = data.user;
+          signatureInput.value = data.user.signature || '';
+          updateSignatureCount();
+          var text = data.unchanged ? '个性签名没有变化' : (data.user.signature ? '个性签名已保存' : '个性签名已清空');
+          showMsg(signatureMsg, text, 'ok');
+        } else {
+          showMsg(signatureMsg, (data && data.message) || '保存失败，请稍后再试', 'error');
+        }
+      })
+      .catch(function () {
+        signatureSave.disabled = false;
+        signatureSave.textContent = '保存个性签名';
+        showMsg(signatureMsg, '网络异常，请检查网络后重试', 'error');
       });
   });
 

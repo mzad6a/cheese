@@ -46,7 +46,7 @@ export async function onRequestPost({ request, env }) {
       throw e;
     }
 
-    return json({ ok: true, user: { id: user.id, username: user.username, nickname } });
+    return json({ ok: true, user: { ...user, nickname } });
   } catch (e) {
     return json({ ok: false, code: 'SERVER_ERROR', message: '保存失败，请稍后再试' }, 500);
   }

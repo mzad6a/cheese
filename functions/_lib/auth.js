@@ -60,12 +60,12 @@ export async function sha256Hex(text) {
 
 /* ---------------- 请求解析 ---------------- */
 
-export async function readJson(request) {
+export async function readJson(request, maxBytes = 8192) {
   try {
     const ct = request.headers.get('content-type') || '';
     if (!ct.toLowerCase().includes('application/json')) return null;
     const text = await request.text();
-    if (!text || text.length > 8192) return null;
+    if (!text || text.length > maxBytes) return null;
     const data = JSON.parse(text);
     return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
   } catch (e) {
@@ -129,6 +129,66 @@ export function validateNickname(nickname) {
 
 export function validatePassword(password) {
   return typeof password === 'string' && password.length >= 8 && password.length <= 72;
+}
+
+/* ---------------- 头像 / 个性签名 ---------------- */
+
+// 预设头像（默认头像是 ''，界面显示为 👤）
+export const AVATAR_PRESETS = ['🐱', '🐶', '🐼', '🦊', '🐸', '🐵', '🦁', '🐯', '🐰', '🐨', '🐷', '🐧', '🦄', '🐙', '🐳', '⭐'];
+
+const AVATAR_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
+const AVATAR_MAX_DATA_URL = 60000;  // data URL 字符数上限
+const AVATAR_MAX_BYTES = 45000;     // 解码后的图片大小上限
+
+function base64ToBytes(b64) {
+  try {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch (e) {
+    return null;
+  }
+}
+
+function imageMagicOk(type, bytes) {
+  if (!bytes || bytes.length < 12) return false;
+  if (type === 'jpeg') return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (type === 'png') return bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  if (type === 'webp') return bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+  return false;
+}
+
+// 头像只能是：空字符串（默认 👤）、预设表情，或前端压缩后的 160×160 图片 data URL
+export function validateAvatar(value) {
+  const fail = { ok: false, code: 'INVALID_AVATAR', message: '头像格式不支持，请选择预设头像或上传 JPG/PNG/WebP 图片' };
+  if (typeof value !== 'string') return fail;
+  if (value === '' || AVATAR_PRESETS.includes(value)) return { ok: true, value };
+  if (value.length > AVATAR_MAX_DATA_URL) {
+    return { ok: false, code: 'AVATAR_TOO_LARGE', message: '头像图片太大了（最大约 45KB），请换一张小一点的图片' };
+  }
+  const m = AVATAR_DATA_URL_RE.exec(value);
+  if (!m) return fail;
+  const bytes = base64ToBytes(m[2]);
+  if (!bytes || bytes.length > AVATAR_MAX_BYTES || !imageMagicOk(m[1], bytes)) return fail;
+  return { ok: true, value };
+}
+
+// 个性签名里禁止出现的字符：换行/控制字符、零宽空格、方向控制符等
+const SIGNATURE_INVISIBLE_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/;
+
+export function validateSignature(signature) {
+  if (typeof signature !== 'string') {
+    return { ok: false, code: 'INVALID', message: '个性签名格式不正确' };
+  }
+  const value = signature.trim();
+  if (SIGNATURE_INVISIBLE_RE.test(value)) {
+    return { ok: false, code: 'INVISIBLE_CHAR', message: '个性签名不能包含换行、控制字符或零宽空格等不可见字符' };
+  }
+  if (Array.from(value).length > 60) {
+    return { ok: false, code: 'TOO_LONG', message: '个性签名最多 60 个字' };
+  }
+  return { ok: true, value };
 }
 
 // 只允许站内路径，防止开放重定向
@@ -251,15 +311,27 @@ export async function createSession(env, userId, request) {
   return { token, expires };
 }
 
+// 登录用户自己的完整信息（包含用户名，仅返回给本人）
+export function selfUser(row) {
+  return {
+    id: row.id,
+    username: row.username,
+    nickname: row.nickname,
+    avatar: row.avatar || '',
+    signature: row.signature || '',
+    createdAt: row.created_at === undefined ? null : row.created_at
+  };
+}
+
 export async function getSessionUser(request, env) {
   const token = getCookie(request, COOKIE_NAME);
   if (!token) return null;
   const tokenHash = await sha256Hex(token);
   const row = await env.DB.prepare(
-    'SELECT u.id AS id, u.username AS username, u.nickname AS nickname FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
+    'SELECT u.id AS id, u.username AS username, u.nickname AS nickname, u.avatar AS avatar, u.signature AS signature, u.created_at AS created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
   ).bind(tokenHash, nowSec()).first();
   if (!row) return null;
-  return { id: row.id, username: row.username, nickname: row.nickname };
+  return selfUser(row);
 }
 
 export async function destroySession(request, env) {
