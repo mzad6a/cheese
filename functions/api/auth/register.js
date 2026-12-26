@@ -94,7 +94,7 @@ export async function onRequestPost({ request, env }) {
     /* ---------- 自动登录 ---------- */
     const session = await createSession(env, userId, request);
     return json(
-      { ok: true, user: selfUser({ id: userId, username, nickname, avatar: '', signature: '', created_at: now }), redirect },
+      { ok: true, user: selfUser({ id: userId, username, nickname, title: '', avatar: '', signature: '', is_admin: 0, created_at: now }), redirect },
       201,
       { 'Set-Cookie': sessionCookie(session.token, SESSION_TTL, request.url) }
     );

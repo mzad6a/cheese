@@ -191,6 +191,29 @@ export function validateSignature(signature) {
   return { ok: true, value };
 }
 
+/* ---------------- 头衔 ---------------- */
+
+const TITLE_RE = /^[A-Za-z0-9_\u4e00-\u9fff-]{1,10}$/;
+
+// 头衔（由管理员授予）：空字符串表示没有头衔；1~10 位中文、字母、数字、下划线或短横线
+export function validateTitle(title) {
+  if (typeof title !== 'string') {
+    return { ok: false, code: 'INVALID', message: '头衔格式不正确' };
+  }
+  const value = title.trim();
+  if (value === '') return { ok: true, value: '' };
+  if (INVISIBLE_RE.test(value)) {
+    return { ok: false, code: 'INVISIBLE_CHAR', message: '头衔不能包含零宽空格、控制字符等不可见字符' };
+  }
+  if (/\s/.test(value)) {
+    return { ok: false, code: 'WHITESPACE', message: '头衔不能包含空格' };
+  }
+  if (!TITLE_RE.test(value)) {
+    return { ok: false, code: 'INVALID', message: '头衔只能包含中文、字母、数字、下划线和短横线，长度 1~10 位' };
+  }
+  return { ok: true, value };
+}
+
 // 只允许站内路径，防止开放重定向
 export function sanitizeRedirect(input) {
   if (typeof input !== 'string') return DEFAULT_REDIRECT;
@@ -311,14 +334,16 @@ export async function createSession(env, userId, request) {
   return { token, expires };
 }
 
-// 登录用户自己的完整信息（包含用户名，仅返回给本人）
+// 登录用户自己的完整信息（包含用户名、头衔、是否管理员，仅返回给本人）
 export function selfUser(row) {
   return {
     id: row.id,
     username: row.username,
     nickname: row.nickname,
+    title: row.title || '',
     avatar: row.avatar || '',
     signature: row.signature || '',
+    isAdmin: Number(row.is_admin) === 1,
     createdAt: row.created_at === undefined ? null : row.created_at
   };
 }
@@ -328,7 +353,7 @@ export async function getSessionUser(request, env) {
   if (!token) return null;
   const tokenHash = await sha256Hex(token);
   const row = await env.DB.prepare(
-    'SELECT u.id AS id, u.username AS username, u.nickname AS nickname, u.avatar AS avatar, u.signature AS signature, u.created_at AS created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
+    'SELECT u.id AS id, u.username AS username, u.nickname AS nickname, u.title AS title, u.avatar AS avatar, u.signature AS signature, u.is_admin AS is_admin, u.created_at AS created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
   ).bind(tokenHash, nowSec()).first();
   if (!row) return null;
   return selfUser(row);

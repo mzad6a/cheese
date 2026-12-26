@@ -375,6 +375,102 @@
   .logout-btn:hover { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); }
   .logout-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
+  /* 头衔徽章（流动渐变 + 光泽扫过 + 星光） */
+  .title-badge {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    padding: 3px 10px 3px 8px;
+    border-radius: 999px;
+    overflow: hidden;
+    color: #fff8dc;
+    background: linear-gradient(120deg, #f59e0b 0%, #ef4444 32%, #a855f7 66%, #3b82f6 100%);
+    background-size: 240% 240%;
+    border: 1px solid rgba(255, 236, 179, 0.8);
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.55), 0 0 22px rgba(168, 85, 247, 0.4), inset 0 1px 0 rgba(255,255,255,0.45);
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    line-height: 1.35;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+    white-space: nowrap;
+    animation: titleShine 3s ease-in-out infinite;
+  }
+  .title-badge::before {
+    content: '✦';
+    font-size: 10px;
+    line-height: 1;
+    color: #fff3c4;
+    text-shadow: 0 0 6px rgba(255,255,255,0.9);
+  }
+  .title-badge::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -60%;
+    width: 45%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,0.6), transparent);
+    transform: skewX(-20deg);
+    animation: titleSweep 2.8s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes titleShine {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+  @keyframes titleSweep {
+    0% { left: -60%; }
+    55%, 100% { left: 130%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .title-badge, .title-badge::after { animation: none; }
+  }
+  .title-display-row {
+    display: flex;
+    align-items: center;
+    min-height: 30px;
+  }
+
+  /* 管理员标记 */
+  .admin-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: #fde68a;
+    background: rgba(245,158,11,0.16);
+    border: 1px solid rgba(245,158,11,0.4);
+    vertical-align: middle;
+  }
+
+  /* 注销账号 */
+  .danger-card { border-color: rgba(239,68,68,0.22); }
+  .danger-card .card-head-title { color: #fca5a5; }
+  .danger-btn {
+    width: 100%;
+    height: 46px;
+    margin-top: 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(239,68,68,0.45);
+    background: rgba(239,68,68,0.14);
+    color: #fca5a5;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform .1s, background .15s, border-color .15s, opacity .15s;
+  }
+  .danger-btn:hover { background: rgba(239,68,68,0.24); border-color: rgba(239,68,68,0.6); }
+  .danger-btn:active { transform: scale(0.98); }
+  .danger-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
   /* 提示消息 */
   .form-msg {
     margin-top: 14px;
@@ -434,6 +530,13 @@
             <a id="myHomeLink" class="mini-link" href="/user/">查看我的主页 →</a>
           </div>
           <div class="field-note">别人可以通过地址 /user/用户编号 访问你的主页</div>
+        </div>
+        <div class="field">
+          <span class="field-label">头衔</span>
+          <div class="title-display-row">
+            <span id="myTitleBadge" class="title-badge hidden"></span>
+            <span id="myTitleNone" class="field-note" style="margin-top:0;">暂无头衔（由站长授予）</span>
+          </div>
         </div>
 
         <div class="field">
@@ -518,6 +621,52 @@
       </div>
     </section>
 
+    <!-- 头衔管理（仅管理员可见，默认折叠） -->
+    <section class="card collapsed hidden" id="cardAdmin">
+      <button type="button" class="card-head" id="toggleAdmin" aria-expanded="false" aria-controls="bodyAdmin">
+        <span class="card-head-title">头衔管理<span class="admin-tag">管理员</span></span>
+        <span class="card-chevron">▾</span>
+      </button>
+      <div class="card-body" id="bodyAdmin">
+        <p class="card-desc">给指定用户编号授予头衔，头衔会显示在其昵称右侧（主页和大厅）。头衔留空并保存即可清除。</p>
+        <div class="field">
+          <label class="field-label" for="adminUserId">用户编号</label>
+          <input id="adminUserId" type="text" inputmode="numeric" maxlength="12" autocomplete="off" spellcheck="false" placeholder="例如 1">
+        </div>
+        <div class="field">
+          <label class="field-label" for="adminTitle">头衔</label>
+          <input id="adminTitle" type="text" maxlength="10" autocomplete="off" spellcheck="false" placeholder="1~10 位中文、字母、数字、下划线或短横线（留空=清除）">
+          <div class="field-note">例如：作者、管理员、测试员</div>
+        </div>
+        <div id="adminMsg" class="form-msg hidden"></div>
+        <button id="adminTitleSave" type="button" class="submit-btn">保存头衔</button>
+      </div>
+    </section>
+
+    <!-- 注销账号（默认折叠） -->
+    <section class="card danger-card collapsed" id="cardDelete">
+      <button type="button" class="card-head" id="toggleDelete" aria-expanded="false" aria-controls="bodyDelete">
+        <span class="card-head-title">注销账号</span>
+        <span class="card-chevron">▾</span>
+      </button>
+      <div class="card-body" id="bodyDelete">
+        <p class="card-desc">注销后账号无法恢复：个人资料、头像、个性签名会被永久删除，所有设备上的登录都会失效，用户名和昵称也会被释放。</p>
+        <div class="field">
+          <label class="field-label" for="deleteConfirmInput">输入「注销」以确认</label>
+          <input id="deleteConfirmInput" type="text" maxlength="10" autocomplete="off" spellcheck="false" placeholder="请输入：注销">
+        </div>
+        <div class="field">
+          <label class="field-label" for="deletePassword">当前密码</label>
+          <div class="pw-wrap">
+            <input id="deletePassword" type="password" autocomplete="current-password" maxlength="72" placeholder="输入当前密码">
+            <button type="button" class="pw-toggle" data-target="deletePassword" aria-label="显示密码">👁</button>
+          </div>
+        </div>
+        <div id="deleteMsg" class="form-msg hidden"></div>
+        <button id="deleteAccountBtn" type="button" class="danger-btn">永久注销账号</button>
+      </div>
+    </section>
+
     <button id="logoutBtn" type="button" class="logout-btn">退出登录</button>
     <div id="logoutMsg" class="form-msg hidden"></div>
   </div>
@@ -555,6 +704,18 @@
     return { ok: true, value: v };
   }
 
+  // 头衔（管理员使用）：与后端 validateTitle 一致
+  var TITLE_RE = /^[A-Za-z0-9_\u4e00-\u9fff-]{1,10}$/;
+  function checkTitle(value) {
+    if (typeof value !== 'string') return { ok: false, message: '头衔格式不正确' };
+    var v = value.trim();
+    if (v === '') return { ok: true, value: '' };
+    if (INVISIBLE_RE.test(v)) return { ok: false, message: '头衔不能包含零宽空格、控制字符等不可见字符' };
+    if (/\s/.test(v)) return { ok: false, message: '头衔不能包含空格' };
+    if (!TITLE_RE.test(v)) return { ok: false, message: '头衔只能包含中文、字母、数字、下划线和短横线，长度 1~10 位' };
+    return { ok: true, value: v };
+  }
+
   /* ---------------- 预设头像（与服务端一致） ---------------- */
 
   var AVATAR_PRESETS = ['🐱', '🐶', '🐼', '🦊', '🐸', '🐵', '🦁', '🐯', '🐰', '🐨', '🐷', '🐧', '🦄', '🐙', '🐳', '⭐'];
@@ -568,6 +729,8 @@
   var usernameText = document.getElementById('usernameText');
   var userNoText = document.getElementById('userNoText');
   var myHomeLink = document.getElementById('myHomeLink');
+  var myTitleBadge = document.getElementById('myTitleBadge');
+  var myTitleNone = document.getElementById('myTitleNone');
   var avatarPreview = document.getElementById('avatarPreview');
   var avatarPresets = document.getElementById('avatarPresets');
   var avatarUploadBtn = document.getElementById('avatarUploadBtn');
@@ -587,6 +750,15 @@
   var passwordMsg = document.getElementById('passwordMsg');
   var resetCred = document.getElementById('resetCred');
   var resetMsg = document.getElementById('resetMsg');
+  var cardAdmin = document.getElementById('cardAdmin');
+  var adminUserId = document.getElementById('adminUserId');
+  var adminTitle = document.getElementById('adminTitle');
+  var adminTitleSave = document.getElementById('adminTitleSave');
+  var adminMsg = document.getElementById('adminMsg');
+  var deleteConfirmInput = document.getElementById('deleteConfirmInput');
+  var deletePassword = document.getElementById('deletePassword');
+  var deleteAccountBtn = document.getElementById('deleteAccountBtn');
+  var deleteMsg = document.getElementById('deleteMsg');
   var logoutBtn = document.getElementById('logoutBtn');
   var logoutMsg = document.getElementById('logoutMsg');
 
@@ -627,6 +799,23 @@
       btn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
     });
   });
+
+  /* ---------------- 头衔 ---------------- */
+
+  function renderTitle() {
+    var title = (currentUser && currentUser.title) ? currentUser.title : '';
+    if (title) {
+      myTitleBadge.textContent = title;
+      myTitleBadge.title = '头衔：' + title;
+      myTitleBadge.classList.remove('hidden');
+      myTitleNone.classList.add('hidden');
+    } else {
+      myTitleBadge.textContent = '';
+      myTitleBadge.removeAttribute('title');
+      myTitleBadge.classList.add('hidden');
+      myTitleNone.classList.remove('hidden');
+    }
+  }
 
   /* ---------------- 头像 ---------------- */
 
@@ -696,6 +885,7 @@
         if (data && data.ok) {
           currentUser = data.user;
           renderAvatar();
+          renderTitle();
           showMsg(avatarMsg, data.unchanged ? '头像没有变化' : (data.user.avatar ? '头像已更新' : '已恢复默认头像'), 'ok');
         } else {
           showMsg(avatarMsg, (data && data.message) || '保存失败，请稍后再试', 'error');
@@ -802,7 +992,9 @@
         nicknameInput.value = currentUser.nickname;
         signatureInput.value = currentUser.signature || '';
         updateSignatureCount();
+        renderTitle();
         renderAvatar();
+        if (currentUser.isAdmin) cardAdmin.classList.remove('hidden');
         loading.classList.add('hidden');
         page.classList.remove('hidden');
       } else {
@@ -841,6 +1033,7 @@
         if (data && data.ok) {
           currentUser = data.user;
           nicknameInput.value = data.user.nickname;
+          renderTitle();
           showMsg(nicknameMsg, data.unchanged ? '昵称没有变化' : '昵称已保存', 'ok');
         } else {
           showMsg(nicknameMsg, (data && data.message) || '保存失败，请稍后再试', 'error');
@@ -885,6 +1078,7 @@
           currentUser = data.user;
           signatureInput.value = data.user.signature || '';
           updateSignatureCount();
+          renderTitle();
           var text = data.unchanged ? '个性签名没有变化' : (data.user.signature ? '个性签名已保存' : '个性签名已清空');
           showMsg(signatureMsg, text, 'ok');
         } else {
@@ -1007,6 +1201,108 @@
         resetCred.disabled = false;
         resetCred.textContent = '重置登录凭证';
         showMsg(resetMsg, '网络异常，请检查网络后重试', 'error');
+      });
+  });
+
+  /* ---------------- 头衔管理（仅管理员可见） ---------------- */
+
+  adminTitleSave.addEventListener('click', function () {
+    if (adminTitleSave.disabled) return;
+    hideMsg(adminMsg);
+
+    var rawId = adminUserId.value.trim();
+    var userId = Number(rawId);
+    if (!/^\d{1,12}$/.test(rawId) || !Number.isSafeInteger(userId) || userId <= 0) {
+      showMsg(adminMsg, '请输入正确的用户编号（正整数）', 'error');
+      adminUserId.focus();
+      return;
+    }
+    var check = checkTitle(adminTitle.value);
+    if (!check.ok) {
+      showMsg(adminMsg, check.message, 'error');
+      adminTitle.focus();
+      return;
+    }
+
+    adminTitleSave.disabled = true;
+    adminTitleSave.textContent = '保存中…';
+
+    fetch('/api/admin/title', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: userId, title: check.value })
+    })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        adminTitleSave.disabled = false;
+        adminTitleSave.textContent = '保存头衔';
+        if (data && data.ok && data.target) {
+          var t = data.target;
+          var name = t.nickname + '（#' + t.id + '）';
+          if (currentUser && String(t.id) === String(currentUser.id)) {
+            currentUser.title = t.title;
+            renderTitle();
+          }
+          adminTitle.value = t.title || '';
+          var text = t.title ? ('已为 ' + name + ' 设置头衔：' + t.title) : ('已清除 ' + name + ' 的头衔');
+          showMsg(adminMsg, text, 'ok');
+        } else {
+          showMsg(adminMsg, (data && data.message) || '保存失败，请稍后再试', 'error');
+        }
+      })
+      .catch(function () {
+        adminTitleSave.disabled = false;
+        adminTitleSave.textContent = '保存头衔';
+        showMsg(adminMsg, '网络异常，请检查网络后重试', 'error');
+      });
+  });
+
+  /* ---------------- 注销账号 ---------------- */
+
+  deleteAccountBtn.addEventListener('click', function () {
+    if (deleteAccountBtn.disabled) return;
+    hideMsg(deleteMsg);
+
+    if (deleteConfirmInput.value.trim() !== '注销') {
+      showMsg(deleteMsg, '请输入「注销」两个字以确认', 'error');
+      deleteConfirmInput.focus();
+      return;
+    }
+    var pw = deletePassword.value;
+    if (!pw) {
+      showMsg(deleteMsg, '请输入当前密码', 'error');
+      deletePassword.focus();
+      return;
+    }
+
+    deleteAccountBtn.disabled = true;
+    deleteAccountBtn.textContent = '注销中…';
+
+    fetch('/api/auth/delete-account', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw })
+    })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        if (data && data.ok) {
+          deletePassword.value = '';
+          deleteAccountBtn.textContent = '已注销，正在返回大厅…';
+          showMsg(deleteMsg, '账号已注销，感谢你的陪伴', 'ok');
+          setTimeout(function () { location.replace('/games/'); }, 600);
+          return;
+        }
+        deleteAccountBtn.disabled = false;
+        deleteAccountBtn.textContent = '永久注销账号';
+        deletePassword.value = '';
+        showMsg(deleteMsg, (data && data.message) || '注销失败，请稍后再试', 'error');
+      })
+      .catch(function () {
+        deleteAccountBtn.disabled = false;
+        deleteAccountBtn.textContent = '永久注销账号';
+        showMsg(deleteMsg, '网络异常，请检查网络后重试', 'error');
       });
   });
 

@@ -53,7 +53,7 @@ export async function onRequestPost({ request, env }) {
 
     /* ---------- 校验账号密码 ---------- */
     const user = await env.DB.prepare(
-      'SELECT id, username, nickname, avatar, signature, created_at, password_hash FROM users WHERE username = ? COLLATE NOCASE'
+      'SELECT id, username, nickname, title, avatar, signature, is_admin, created_at, password_hash FROM users WHERE username = ? COLLATE NOCASE'
     ).bind(username).first();
 
     let passwordOk = false;
