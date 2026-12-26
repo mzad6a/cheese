@@ -24,6 +24,54 @@
   }
   .app { max-width: 680px; margin: 0 auto; }
 
+  /* 账号状态 */
+  .account-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin: 6px 0 -16px;
+    min-height: 34px;
+  }
+  .account-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    font-size: 13px;
+    color: #cbd5e1;
+  }
+  .account-link {
+    color: #cbd5e1;
+    text-decoration: none;
+    font-weight: 600;
+    letter-spacing: .5px;
+  }
+  .account-link:hover { color: #f1f5f9; }
+  .account-name {
+    font-weight: 600;
+    color: #f1f5f9;
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .account-logout {
+    border: none;
+    background: rgba(255,255,255,0.1);
+    color: #94a3b8;
+    font-size: 12px;
+    font-family: inherit;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .account-logout:hover { background: rgba(239,68,68,0.22); color: #fca5a5; }
+  .account-logout:disabled { opacity: .5; cursor: default; }
+
   .header { text-align: center; margin: 28px 0 30px; }
   .header h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: 2px; }
   .header p { margin: 0; color: #94a3b8; font-size: 14px; }
@@ -69,6 +117,12 @@
 </head>
 <body>
 <div class="app">
+  <div class="account-bar">
+    <div id="accountArea" class="account-chip">
+      <a href="/login?=/games/" class="account-link">👤 登录</a>
+    </div>
+  </div>
+
   <div class="header">
     <h1>🎮 游戏中心</h1>
     <p>随便挑一个玩吧</p>
@@ -100,5 +154,56 @@
     </div>
   </div>
 </div>
+<script>
+(function () {
+  'use strict';
+
+  var area = document.getElementById('accountArea');
+  if (!area) return;
+
+  function renderLogin() {
+    area.innerHTML = '';
+    var link = document.createElement('a');
+    link.href = '/login?=/games/';
+    link.className = 'account-link';
+    link.textContent = '👤 登录';
+    area.appendChild(link);
+  }
+
+  function renderUser(user) {
+    area.innerHTML = '';
+    var name = document.createElement('span');
+    name.className = 'account-name';
+    name.textContent = '👤 ' + user.username;
+    name.title = user.username;
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'account-logout';
+    btn.textContent = '退出';
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      btn.textContent = '退出中';
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+        .then(function () { renderLogin(); })
+        .catch(function () {
+          btn.disabled = false;
+          btn.textContent = '退出';
+        });
+    });
+
+    area.appendChild(name);
+    area.appendChild(btn);
+  }
+
+  fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
+    .then(function (r) { return r.json().catch(function () { return null; }); })
+    .then(function (data) {
+      if (data && data.ok && data.user) renderUser(data.user);
+      else renderLogin();
+    })
+    .catch(function () { renderLogin(); });
+})();
+</script>
 </body>
 </html>

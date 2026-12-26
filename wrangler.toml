@@ -1,0 +1,11 @@
+name = "cheese"
+compatibility_date = "2026-12-26"
+pages_build_output_dir = "public"
+
+[vars]
+TURNSTILE_SITE_KEY = "0x4AAAAAAHCU4eOSKXSLd39m"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "users-db"
+database_id = "e0a596bc-19ae-422b-936d-580a1572a1f6"

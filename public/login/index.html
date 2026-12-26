@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>登录 / 注册</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, #1e3a8a 0%, #0b1220 60%);
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: 12px;
+    padding-bottom: 40px;
+    -webkit-user-select: none;
+    user-select: none;
+    overscroll-behavior: none;
+  }
+  .app { max-width: 680px; margin: 0 auto; }
+  .hidden { display: none !important; }
+
+  /* 顶部栏 */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 8px 0 14px;
+  }
+  .topbar h1 {
+    margin: 0;
+    flex: 1;
+    text-align: center;
+    font-size: 22px;
+    letter-spacing: 2px;
+  }
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 88px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #cbd5e1;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .back-btn:hover { background: rgba(255,255,255,0.12); color: #f1f5f9; }
+  .back-btn:active { transform: scale(0.95); }
+  .topbar-spacer { width: 88px; height: 36px; flex-shrink: 0; }
+
+  /* 账号卡片 */
+  .auth-card {
+    max-width: 410px;
+    margin: 18px auto 0;
+    padding: 20px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+    animation: fadeUp 0.3s ease-out;
+  }
+
+  /* 选项卡 */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  .tab {
+    flex: 1;
+    padding: 10px 0;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: background .15s, color .15s, box-shadow .2s;
+  }
+  .tab:hover { color: #e2e8f0; }
+  .tab.active {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(37,99,235,0.4);
+  }
+
+  /* 表单 */
+  .form { padding-top: 2px; }
+  .field { margin-top: 16px; }
+  .field-label {
+    display: block;
+    font-size: 12.5px;
+    color: #94a3b8;
+    margin-bottom: 6px;
+    letter-spacing: .5px;
+  }
+  input[type="text"],
+  input[type="password"] {
+    width: 100%;
+    height: 46px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(11,18,32,0.6);
+    color: #f1f5f9;
+    font-size: 15px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  input::placeholder { color: #475569; }
+  input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
+  }
+
+  .pw-wrap { position: relative; }
+  .pw-wrap input { padding-right: 48px; }
+  .pw-toggle {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .15s;
+  }
+  .pw-toggle:hover { background: rgba(255,255,255,0.08); }
+
+  /* Turnstile */
+  .turnstile-box {
+    min-height: 66px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .turnstile-hint { font-size: 12.5px; color: #64748b; }
+
+  /* 图形验证码 */
+  .captcha-row { display: flex; gap: 8px; align-items: stretch; }
+  .captcha-img {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 60px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: #101a2c;
+    display: block;
+    cursor: pointer;
+    transition: opacity .15s;
+  }
+  .captcha-img.loading { opacity: 0.35; }
+  .captcha-refresh {
+    width: 48px;
+    height: 60px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.06);
+    color: #cbd5e1;
+    font-size: 18px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform .12s, background .15s;
+  }
+  .captcha-refresh:hover { background: rgba(255,255,255,0.12); }
+  .captcha-refresh:active { transform: scale(0.93); }
+  .captcha-input {
+    margin-top: 8px;
+    letter-spacing: 8px;
+    text-align: center;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .captcha-input::placeholder { letter-spacing: 0; font-weight: 400; }
+
+  /* 提示消息 */
+  .form-msg {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+    animation: fadeUp 0.2s ease-out;
+  }
+  .form-msg.error {
+    background: rgba(239,68,68,0.12);
+    border: 1px solid rgba(239,68,68,0.35);
+    color: #fca5a5;
+  }
+  .form-msg.ok {
+    background: rgba(34,197,94,0.12);
+    border: 1px solid rgba(34,197,94,0.35);
+    color: #86efac;
+  }
+
+  .submit-btn {
+    width: 100%;
+    height: 46px;
+    margin-top: 18px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(37,99,235,0.35);
+    transition: transform .1s, box-shadow .2s, opacity .15s;
+  }
+  .submit-btn:hover { box-shadow: 0 6px 18px rgba(37,99,235,0.5); }
+  .submit-btn:active { transform: scale(0.98); }
+  .submit-btn:disabled { opacity: 0.65; cursor: not-allowed; box-shadow: none; }
+
+  .auth-tip {
+    margin: 16px 0 0;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #64748b;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <a href="/games/" class="back-btn">← 大厅</a>
+    <h1>🔐 账 号</h1>
+    <span class="topbar-spacer"></span>
+  </div>
+
+  <div class="auth-card">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" id="tabLogin" data-tab="login" role="tab" aria-selected="true">登录</button>
+      <button type="button" class="tab" id="tabRegister" data-tab="register" role="tab" aria-selected="false">注册</button>
+    </div>
+
+    <!-- 登录 -->
+    <form id="loginForm" class="form" novalidate autocomplete="on">
+      <div class="field">
+        <label class="field-label" for="loginUsername">用户名</label>
+        <input id="loginUsername" name="username" type="text" autocomplete="username" maxlength="20" placeholder="输入你的用户名" required>
+      </div>
+      <div class="field">
+        <label class="field-label" for="loginPassword">密码</label>
+        <div class="pw-wrap">
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" maxlength="72" placeholder="输入密码" required>
+          <button type="button" class="pw-toggle" data-target="loginPassword" aria-label="显示密码">👁</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">人机验证</span>
+        <div id="turnstileBox" class="turnstile-box"><span class="turnstile-hint">人机验证加载中…</span></div>
+      </div>
+      <div id="loginMsg" class="form-msg hidden"></div>
+      <button id="loginSubmit" type="submit" class="submit-btn">登 录</button>
+    </form>
+
+    <!-- 注册 -->
+    <form id="registerForm" class="form hidden" novalidate autocomplete="off">
+      <div class="field">
+        <label class="field-label" for="regUsername">用户名</label>
+        <input id="regUsername" name="username" type="text" autocomplete="username" maxlength="20" placeholder="3~20 位中文、字母、数字或下划线" required>
+      </div>
+      <div class="field">
+        <label class="field-label" for="regPassword">密码</label>
+        <div class="pw-wrap">
+          <input id="regPassword" name="password" type="password" autocomplete="new-password" maxlength="72" placeholder="8~72 位，建议字母和数字混合" required>
+          <button type="button" class="pw-toggle" data-target="regPassword" aria-label="显示密码">👁</button>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="regPassword2">确认密码</label>
+        <div class="pw-wrap">
+          <input id="regPassword2" name="password2" type="password" autocomplete="new-password" maxlength="72" placeholder="再输入一次密码" required>
+          <button type="button" class="pw-toggle" data-target="regPassword2" aria-label="显示密码">👁</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">图片验证码</span>
+        <div class="captcha-row">
+          <img id="captchaImg" class="captcha-img loading" alt="图片验证码加载中" title="看不清？点击换一张">
+          <button type="button" id="captchaRefresh" class="captcha-refresh" title="换一张" aria-label="换一张验证码">🔄</button>
+        </div>
+        <input id="regCaptcha" class="captcha-input" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="输入图片中的 4 个字符" required>
+      </div>
+      <div id="registerMsg" class="form-msg hidden"></div>
+      <button id="registerSubmit" type="submit" class="submit-btn">注 册</button>
+    </form>
+
+    <p class="auth-tip">登录状态会通过 Cookie 保存在本机浏览器中（30 天有效）。</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------- 跳转目标 ---------------- */
+
+  function sanitizeRedirect(input) {
+    if (typeof input !== 'string') return '/games/';
+    var s = input.trim();
+    if (!s || s.length > 512) return '/games/';
+    if (s.charAt(0) !== '/' || s.slice(0, 2) === '//') return '/games/';
+    if (s.indexOf('\\') !== -1 || /[\u0000-\u001f\u007f]/.test(s)) return '/games/';
+    try {
+      var u = new URL(s, location.origin);
+      if (u.origin !== location.origin) return '/games/';
+      // 不允许跳回登录页 / 接口，避免已登录状态下来回重定向
+      if (/^\/(login|api)(\/|$)/.test(u.pathname)) return '/games/';
+      return u.pathname + u.search + u.hash;
+    } catch (e) {
+      return '/games/';
+    }
+  }
+
+  // 支持 /login?=/games、/login?redirect=/games、/login?next=/games
+  var params = new URLSearchParams(location.search);
+  var rawRedirect = params.get('redirect') || params.get('next') || params.get('') || '/games/';
+  var redirectTarget = sanitizeRedirect(rawRedirect);
+
+  /* ---------------- DOM ---------------- */
+
+  var tabLogin = document.getElementById('tabLogin');
+  var tabRegister = document.getElementById('tabRegister');
+  var loginForm = document.getElementById('loginForm');
+  var registerForm = document.getElementById('registerForm');
+  var loginUsername = document.getElementById('loginUsername');
+  var loginPassword = document.getElementById('loginPassword');
+  var loginSubmit = document.getElementById('loginSubmit');
+  var loginMsg = document.getElementById('loginMsg');
+  var regUsername = document.getElementById('regUsername');
+  var regPassword = document.getElementById('regPassword');
+  var regPassword2 = document.getElementById('regPassword2');
+  var regCaptcha = document.getElementById('regCaptcha');
+  var registerSubmit = document.getElementById('registerSubmit');
+  var registerMsg = document.getElementById('registerMsg');
+  var captchaImg = document.getElementById('captchaImg');
+  var captchaRefresh = document.getElementById('captchaRefresh');
+  var turnstileBox = document.getElementById('turnstileBox');
+
+  var state = {
+    siteKey: '',
+    widgetId: null,
+    busy: false,
+    captchaId: '',
+    captchaLoading: false
+  };
+
+  /* ---------------- 消息 / 按钮状态 ---------------- */
+
+  function showMsg(el, text, type) {
+    el.textContent = text;
+    el.className = 'form-msg ' + (type === 'ok' ? 'ok' : 'error');
+  }
+
+  function hideMsg(el) {
+    el.className = 'form-msg hidden';
+    el.textContent = '';
+  }
+
+  function setBusy(btn, busy, text) {
+    state.busy = busy;
+    btn.disabled = busy;
+    btn.textContent = text;
+  }
+
+  /* ---------------- 选项卡 ---------------- */
+
+  function switchTab(name) {
+    var isLogin = name === 'login';
+    tabLogin.classList.toggle('active', isLogin);
+    tabRegister.classList.toggle('active', !isLogin);
+    tabLogin.setAttribute('aria-selected', isLogin ? 'true' : 'false');
+    tabRegister.setAttribute('aria-selected', isLogin ? 'false' : 'true');
+    loginForm.classList.toggle('hidden', !isLogin);
+    registerForm.classList.toggle('hidden', isLogin);
+    hideMsg(loginMsg);
+    hideMsg(registerMsg);
+    if (!isLogin && !state.captchaId) loadCaptcha();
+  }
+
+  tabLogin.addEventListener('click', function () { switchTab('login'); });
+  tabRegister.addEventListener('click', function () { switchTab('register'); });
+
+  /* ---------------- 密码显示 / 隐藏 ---------------- */
+
+  document.querySelectorAll('.pw-toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById(btn.dataset.target);
+      if (!input) return;
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈' : '👁';
+      btn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+    });
+  });
+
+  /* ---------------- 图形验证码 ---------------- */
+
+  function loadCaptcha() {
+    if (state.captchaLoading) return;
+    state.captchaLoading = true;
+    state.captchaId = '';
+    regCaptcha.value = '';
+    captchaImg.classList.add('loading');
+    captchaImg.alt = '图片验证码加载中';
+
+    fetch('/api/auth/captcha', { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        if (!data || !data.ok) throw new Error((data && data.message) || '验证码加载失败');
+        state.captchaId = data.id;
+        captchaImg.src = data.image;
+        captchaImg.alt = '图片验证码，点击刷新';
+      })
+      .catch(function (err) {
+        captchaImg.alt = '验证码加载失败';
+        showMsg(registerMsg, (err && err.message) || '验证码加载失败，请点击刷新按钮重试', 'error');
+      })
+      .then(function () {
+        state.captchaLoading = false;
+        captchaImg.classList.remove('loading');
+      });
+  }
+
+  captchaImg.addEventListener('click', loadCaptcha);
+  captchaRefresh.addEventListener('click', loadCaptcha);
+
+  /* ---------------- Turnstile ---------------- */
+
+  function showTurnstileError(text) {
+    if (!loginForm.classList.contains('hidden')) {
+      showMsg(loginMsg, text, 'error');
+    }
+  }
+
+  function tryRenderTurnstile() {
+    if (!state.siteKey || state.widgetId !== null || !window.turnstile) return;
+    try {
+      turnstileBox.innerHTML = '';
+      state.widgetId = window.turnstile.render(turnstileBox, {
+        sitekey: state.siteKey,
+        theme: 'dark',
+        language: 'zh-cn',
+        size: 'flexible',
+        'error-callback': function () {
+          showTurnstileError('人机验证加载失败，请刷新页面重试');
+        }
+      });
+    } catch (e) {
+      showTurnstileError('人机验证加载失败，请刷新页面重试');
+    }
+  }
+
+  function resetTurnstile() {
+    if (state.widgetId === null || !window.turnstile) return;
+    try { window.turnstile.reset(state.widgetId); } catch (e) { /* ignore */ }
+  }
+
+  function getTurnstileToken() {
+    if (state.widgetId === null || !window.turnstile) return '';
+    try { return window.turnstile.getResponse(state.widgetId) || ''; } catch (e) { return ''; }
+  }
+
+  window.onTurnstileApiLoad = function () {
+    tryRenderTurnstile();
+  };
+
+  /* ---------------- 图形验证码 img 加载完成 ---------------- */
+
+  captchaImg.addEventListener('load', function () {
+    captchaImg.classList.remove('loading');
+  });
+
+  /* ---------------- 登录 ---------------- */
+
+  loginForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (state.busy) return;
+    hideMsg(loginMsg);
+
+    var username = loginUsername.value.trim();
+    var password = loginPassword.value;
+    if (!username) {
+      showMsg(loginMsg, '请输入用户名', 'error');
+      loginUsername.focus();
+      return;
+    }
+    if (!password) {
+      showMsg(loginMsg, '请输入密码', 'error');
+      loginPassword.focus();
+      return;
+    }
+
+    var token = getTurnstileToken();
+    if (!token) {
+      showMsg(loginMsg, '请先完成上方的人机验证', 'error');
+      return;
+    }
+
+    setBusy(loginSubmit, true, '登录中…');
+
+    fetch('/api/auth/login', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: username,
+        password: password,
+        turnstileToken: token,
+        redirect: redirectTarget
+      })
+    })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        if (data && data.ok) {
+          showMsg(loginMsg, '登录成功，正在跳转…', 'ok');
+          location.replace(sanitizeRedirect(data.redirect || redirectTarget));
+          return;
+        }
+        setBusy(loginSubmit, false, '登 录');
+        showMsg(loginMsg, (data && data.message) || '登录失败，请稍后再试', 'error');
+        resetTurnstile();
+      })
+      .catch(function () {
+        setBusy(loginSubmit, false, '登 录');
+        showMsg(loginMsg, '网络异常，请检查网络后重试', 'error');
+        resetTurnstile();
+      });
+  });
+
+  /* ---------------- 注册 ---------------- */
+
+  registerForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (state.busy) return;
+    hideMsg(registerMsg);
+
+    var username = regUsername.value.trim();
+    var password = regPassword.value;
+    var password2 = regPassword2.value;
+    var code = regCaptcha.value.trim().toUpperCase();
+
+    if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{3,20}$/.test(username)) {
+      showMsg(registerMsg, '用户名需为 3~20 位中文、字母、数字或下划线', 'error');
+      regUsername.focus();
+      return;
+    }
+    if (password.length < 8 || password.length > 72) {
+      showMsg(registerMsg, '密码长度需为 8~72 位', 'error');
+      regPassword.focus();
+      return;
+    }
+    if (password !== password2) {
+      showMsg(registerMsg, '两次输入的密码不一致', 'error');
+      regPassword2.focus();
+      return;
+    }
+    if (!code || code.length !== 4) {
+      showMsg(registerMsg, '请输入图片中的 4 个字符', 'error');
+      regCaptcha.focus();
+      return;
+    }
+    if (!state.captchaId) {
+      showMsg(registerMsg, '验证码还没加载好，请点击图片刷新', 'error');
+      loadCaptcha();
+      return;
+    }
+
+    setBusy(registerSubmit, true, '注册中…');
+
+    fetch('/api/auth/register', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: username,
+        password: password,
+        captchaId: state.captchaId,
+        captchaCode: code,
+        redirect: redirectTarget
+      })
+    })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        if (data && data.ok) {
+          showMsg(registerMsg, '注册成功，正在跳转…', 'ok');
+          location.replace(sanitizeRedirect(data.redirect || redirectTarget));
+          return;
+        }
+        setBusy(registerSubmit, false, '注 册');
+        showMsg(registerMsg, (data && data.message) || '注册失败，请稍后再试', 'error');
+        loadCaptcha(); // 图形验证码是一次性的，失败后换一张
+      })
+      .catch(function () {
+        setBusy(registerSubmit, false, '注 册');
+        showMsg(registerMsg, '网络异常，请检查网络后重试', 'error');
+        loadCaptcha();
+      });
+  });
+
+  /* ---------------- 初始化 ---------------- */
+
+  // 已登录？直接跳到目标页面
+  fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
+    .then(function (r) { return r.json().catch(function () { return null; }); })
+    .then(function (data) {
+      if (data && data.ok && data.user) {
+        location.replace(redirectTarget);
+      }
+    })
+    .catch(function () { /* 未登录或接口不可用时停留在登录页 */ });
+
+  // 读取 Turnstile Site Key
+  fetch('/api/auth/config', { cache: 'no-store', credentials: 'same-origin' })
+    .then(function (r) { return r.json().catch(function () { return null; }); })
+    .then(function (data) {
+      if (data && data.turnstileSiteKey) {
+        state.siteKey = data.turnstileSiteKey;
+        tryRenderTurnstile();
+      } else {
+        turnstileBox.innerHTML = '<span class="turnstile-hint">人机验证配置缺失</span>';
+      }
+    })
+    .catch(function () {
+      tryRenderTurnstile();
+    });
+})();
+</script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileApiLoad" async defer></script>
+</body>
+</html>
