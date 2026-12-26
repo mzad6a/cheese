@@ -44,33 +44,18 @@
     color: #cbd5e1;
   }
   .account-link {
+    display: inline-block;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: #cbd5e1;
     text-decoration: none;
     font-weight: 600;
     letter-spacing: .5px;
+    transition: color .15s;
   }
   .account-link:hover { color: #f1f5f9; }
-  .account-name {
-    font-weight: 600;
-    color: #f1f5f9;
-    max-width: 130px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .account-logout {
-    border: none;
-    background: rgba(255,255,255,0.1);
-    color: #94a3b8;
-    font-size: 12px;
-    font-family: inherit;
-    padding: 4px 9px;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: background .15s, color .15s;
-  }
-  .account-logout:hover { background: rgba(239,68,68,0.22); color: #fca5a5; }
-  .account-logout:disabled { opacity: .5; cursor: default; }
 
   .header { text-align: center; margin: 28px 0 30px; }
   .header h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: 2px; }
@@ -172,28 +157,12 @@
 
   function renderUser(user) {
     area.innerHTML = '';
-    var name = document.createElement('span');
-    name.className = 'account-name';
-    name.textContent = '👤 ' + user.username;
-    name.title = user.username;
-
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'account-logout';
-    btn.textContent = '退出';
-    btn.addEventListener('click', function () {
-      btn.disabled = true;
-      btn.textContent = '退出中';
-      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
-        .then(function () { renderLogin(); })
-        .catch(function () {
-          btn.disabled = false;
-          btn.textContent = '退出';
-        });
-    });
-
-    area.appendChild(name);
-    area.appendChild(btn);
+    var link = document.createElement('a');
+    link.href = '/user/';
+    link.className = 'account-link';
+    link.textContent = '👤 ' + (user.nickname || user.username);
+    link.title = '账号设置';
+    area.appendChild(link);
   }
 
   fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })

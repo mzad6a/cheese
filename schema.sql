@@ -1,12 +1,15 @@
--- 用户
+-- 用户（username 登录用、不可修改；nickname 展示用、可修改；两者都不能重复）
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  nickname TEXT NOT NULL COLLATE NOCASE,
   password_hash TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+-- 昵称唯一（不区分大小写）
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_nickname ON users(nickname COLLATE NOCASE);
 
--- 登录会话（只存令牌的 SHA-256 哈希）
+-- 登录会话 / 自动登录凭证（只存令牌的 SHA-256 哈希）
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL,
@@ -15,13 +18,6 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
-
--- 图形验证码（5 分钟有效，一次性使用）
-CREATE TABLE IF NOT EXISTS captchas (
-  id TEXT PRIMARY KEY,
-  answer TEXT NOT NULL,
-  expires_at INTEGER NOT NULL
-);
 
 -- 频率限制记录
 CREATE TABLE IF NOT EXISTS auth_attempts (

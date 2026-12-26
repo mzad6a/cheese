@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>账号设置</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, #1e3a8a 0%, #0b1220 60%);
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: 12px;
+    padding-bottom: 40px;
+    -webkit-user-select: none;
+    user-select: none;
+    overscroll-behavior: none;
+  }
+  .app { max-width: 680px; margin: 0 auto; }
+  .hidden { display: none !important; }
+
+  /* 顶部栏 */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 8px 0 14px;
+  }
+  .topbar h1 {
+    margin: 0;
+    flex: 1;
+    text-align: center;
+    font-size: 21px;
+    letter-spacing: 2px;
+  }
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 88px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #cbd5e1;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .back-btn:hover { background: rgba(255,255,255,0.12); color: #f1f5f9; }
+  .back-btn:active { transform: scale(0.95); }
+  .topbar-spacer { width: 88px; height: 36px; flex-shrink: 0; }
+
+  .loading-hint {
+    text-align: center;
+    color: #64748b;
+    font-size: 13px;
+    padding: 36px 0;
+  }
+
+  /* 卡片 */
+  .card {
+    max-width: 430px;
+    margin: 14px auto 0;
+    padding: 20px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+    animation: fadeUp 0.3s ease-out;
+  }
+  .card:first-child { margin-top: 18px; }
+  .card-title {
+    margin: 0 0 6px;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #f1f5f9;
+  }
+  .card-desc {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #64748b;
+  }
+
+  /* 字段 */
+  .field { margin-top: 16px; }
+  .field:first-of-type { margin-top: 12px; }
+  .field-label {
+    display: block;
+    font-size: 12.5px;
+    color: #94a3b8;
+    margin-bottom: 6px;
+    letter-spacing: .5px;
+  }
+  .field-note {
+    margin-top: 6px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #64748b;
+  }
+  input[type="text"],
+  input[type="password"] {
+    width: 100%;
+    height: 46px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(11,18,32,0.6);
+    color: #f1f5f9;
+    font-size: 15px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  input::placeholder { color: #475569; }
+  input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
+  }
+  .readonly-value {
+    width: 100%;
+    min-height: 46px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(11,18,32,0.35);
+    color: #94a3b8;
+    font-size: 15px;
+    line-height: 1.4;
+    word-break: break-all;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  .pw-wrap { position: relative; }
+  .pw-wrap input { padding-right: 48px; }
+  .pw-toggle {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .15s;
+  }
+  .pw-toggle:hover { background: rgba(255,255,255,0.08); }
+
+  /* 按钮 */
+  .submit-btn {
+    width: 100%;
+    height: 46px;
+    margin-top: 16px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(37,99,235,0.35);
+    transition: transform .1s, box-shadow .2s, opacity .15s, background .15s, color .15s, border-color .15s;
+  }
+  .submit-btn:hover { box-shadow: 0 6px 18px rgba(37,99,235,0.5); }
+  .submit-btn:active { transform: scale(0.98); }
+  .submit-btn:disabled { opacity: 0.65; cursor: not-allowed; box-shadow: none; }
+
+  .secondary-btn {
+    width: 100%;
+    height: 46px;
+    margin-top: 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06);
+    color: #e2e8f0;
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform .1s, background .15s, border-color .15s, color .15s, opacity .15s;
+  }
+  .secondary-btn:hover { background: rgba(255,255,255,0.11); }
+  .secondary-btn:active { transform: scale(0.98); }
+  .secondary-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .secondary-btn.confirming {
+    background: rgba(239,68,68,0.14);
+    border-color: rgba(239,68,68,0.4);
+    color: #fca5a5;
+  }
+
+  .logout-btn {
+    display: block;
+    width: 100%;
+    max-width: 430px;
+    height: 44px;
+    margin: 16px auto 0;
+    border-radius: 10px;
+    border: 1px solid rgba(239,68,68,0.25);
+    background: rgba(239,68,68,0.07);
+    color: #fca5a5;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, opacity .15s;
+  }
+  .logout-btn:hover { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); }
+  .logout-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  /* 提示消息 */
+  .form-msg {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+    animation: fadeUp 0.2s ease-out;
+  }
+  .form-msg.error {
+    background: rgba(239,68,68,0.12);
+    border: 1px solid rgba(239,68,68,0.35);
+    color: #fca5a5;
+  }
+  .form-msg.ok {
+    background: rgba(34,197,94,0.12);
+    border: 1px solid rgba(34,197,94,0.35);
+    color: #86efac;
+  }
+
+  #logoutMsg { max-width: 430px; margin-left: auto; margin-right: auto; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <a href="/games/" class="back-btn">← 大厅</a>
+    <h1>👤 账号设置</h1>
+    <span class="topbar-spacer"></span>
+  </div>
+
+  <div id="loading" class="loading-hint">加载中…</div>
+  <div id="loadError" class="form-msg error hidden" style="max-width:430px;margin-left:auto;margin-right:auto;"></div>
+
+  <div id="page" class="hidden">
+    <!-- 账号信息 -->
+    <section class="card">
+      <h2 class="card-title">账号信息</h2>
+      <div class="field">
+        <span class="field-label">用户名</span>
+        <div id="usernameText" class="readonly-value">—</div>
+        <div class="field-note">用于登录，注册后不可修改</div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="nicknameInput">昵称</label>
+        <input id="nicknameInput" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="2~20 位中文、字母、数字或下划线">
+        <div class="field-note">用于展示，可修改；只能包含中文、字母、数字和下划线，不能与其他用户重复</div>
+      </div>
+      <div id="nicknameMsg" class="form-msg hidden"></div>
+      <button id="nicknameSave" type="button" class="submit-btn">保存昵称</button>
+    </section>
+
+    <!-- 修改密码 -->
+    <section class="card">
+      <h2 class="card-title">修改密码</h2>
+      <p class="card-desc">修改成功后，其他设备上的登录会全部失效。</p>
+      <div class="field">
+        <label class="field-label" for="currentPassword">当前密码</label>
+        <div class="pw-wrap">
+          <input id="currentPassword" type="password" autocomplete="current-password" maxlength="72" placeholder="输入当前密码">
+          <button type="button" class="pw-toggle" data-target="currentPassword" aria-label="显示密码">👁</button>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="newPassword">新密码</label>
+        <div class="pw-wrap">
+          <input id="newPassword" type="password" autocomplete="new-password" maxlength="72" placeholder="8~72 位，建议字母和数字混合">
+          <button type="button" class="pw-toggle" data-target="newPassword" aria-label="显示密码">👁</button>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="newPassword2">确认新密码</label>
+        <div class="pw-wrap">
+          <input id="newPassword2" type="password" autocomplete="new-password" maxlength="72" placeholder="再输入一次新密码">
+          <button type="button" class="pw-toggle" data-target="newPassword2" aria-label="显示密码">👁</button>
+        </div>
+      </div>
+      <div id="passwordMsg" class="form-msg hidden"></div>
+      <button id="passwordSave" type="button" class="submit-btn">修改密码</button>
+    </section>
+
+    <!-- 登录凭证 -->
+    <section class="card">
+      <h2 class="card-title">登录凭证</h2>
+      <p class="card-desc">登录凭证是保存在本机浏览器 Cookie 中的自动登录令牌。重置后，所有其他设备上的登录会立即失效，当前设备会换发新的凭证并保持登录。</p>
+      <div id="resetMsg" class="form-msg hidden"></div>
+      <button id="resetCred" type="button" class="secondary-btn">重置登录凭证</button>
+    </section>
+
+    <button id="logoutBtn" type="button" class="logout-btn">退出登录</button>
+    <div id="logoutMsg" class="form-msg hidden"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------- 昵称校验（与服务端保持同一套规则） ---------------- */
+
+  var NICKNAME_RE = /^[A-Za-z0-9_\u4e00-\u9fff]{2,20}$/;
+  var INVISIBLE_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/;
+
+  function checkNickname(value) {
+    var fallback = '昵称只能包含中文、字母、数字和下划线，长度 2~20 位';
+    if (typeof value !== 'string' || !value) return { ok: false, message: fallback };
+    if (INVISIBLE_RE.test(value)) return { ok: false, message: '昵称不能包含零宽空格、控制字符等不可见字符' };
+    if (/\s/.test(value)) return { ok: false, message: '昵称不能包含空格' };
+    if (!NICKNAME_RE.test(value)) return { ok: false, message: fallback };
+    return { ok: true };
+  }
+
+  /* ---------------- DOM ---------------- */
+
+  var loading = document.getElementById('loading');
+  var loadError = document.getElementById('loadError');
+  var page = document.getElementById('page');
+  var usernameText = document.getElementById('usernameText');
+  var nicknameInput = document.getElementById('nicknameInput');
+  var nicknameSave = document.getElementById('nicknameSave');
+  var nicknameMsg = document.getElementById('nicknameMsg');
+  var currentPassword = document.getElementById('currentPassword');
+  var newPassword = document.getElementById('newPassword');
+  var newPassword2 = document.getElementById('newPassword2');
+  var passwordSave = document.getElementById('passwordSave');
+  var passwordMsg = document.getElementById('passwordMsg');
+  var resetCred = document.getElementById('resetCred');
+  var resetMsg = document.getElementById('resetMsg');
+  var logoutBtn = document.getElementById('logoutBtn');
+  var logoutMsg = document.getElementById('logoutMsg');
+
+  var currentUser = null;
+
+  /* ---------------- 消息 / 按钮状态 ---------------- */
+
+  function showMsg(el, text, type) {
+    el.textContent = text;
+    el.className = 'form-msg ' + (type === 'ok' ? 'ok' : 'error');
+  }
+
+  function hideMsg(el) {
+    el.className = 'form-msg hidden';
+    el.textContent = '';
+  }
+
+  /* ---------------- 密码显示 / 隐藏 ---------------- */
+
+  document.querySelectorAll('.pw-toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById(btn.dataset.target);
+      if (!input) return;
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈' : '👁';
+      btn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+    });
+  });
+
+  /* ---------------- 初始化：读取当前账号 ---------------- */
+
+  function showLoadError() {
+    loading.classList.add('hidden');
+    page.classList.add('hidden');
+    loadError.textContent = '加载账号信息失败，请检查网络后重试';
+    loadError.className = 'form-msg error';
+  }
+
+  fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
+    .then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (data) {
+        return { status: r.status, data: data };
+      });
+    })
+    .then(function (res) {
+      if (res.status === 401) {
+        location.replace('/login?=/user/');
+        return;
+      }
+      if (res.data && res.data.ok && res.data.user) {
+        currentUser = res.data.user;
+        usernameText.textContent = currentUser.username;
+        nicknameInput.value = currentUser.nickname;
+        loading.classList.add('hidden');
+        page.classList.remove('hidden');
+      } else {
+        showLoadError();
+      }
+    })
+    .catch(showLoadError);
+
+  /* ---------------- 修改昵称 ---------------- */
+
+  nicknameSave.addEventListener('click', function () {
+    if (nicknameSave.disabled) return;
+    hideMsg(nicknameMsg);
+
+    var nickname = nicknameInput.value;
+    var check = checkNickname(nickname);
+    if (!check.ok) {
+      showMsg(nicknameMsg, check.message, 'error');
+      nicknameInput.focus();
+      return;
+    }
+
+    nicknameSave.disabled = true;
+    nicknameSave.textContent = '保存中…';
+
+    fetch('/api/auth/nickname', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nickname: nickname })
+    })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        nicknameSave.disabled = false;
+        nicknameSave.textContent = '保存昵称';
+        if (data && data.ok) {
+          currentUser = data.user;
+          nicknameInput.value = data.user.nickname;
+          showMsg(nicknameMsg, data.unchanged ? '昵称没有变化' : '昵称已保存', 'ok');
+        } else {
+          showMsg(nicknameMsg, (data && data.message) || '保存失败，请稍后再试', 'error');
+        }
+      })
+      .catch(function () {
+        nicknameSave.disabled = false;
+        nicknameSave.textContent = '保存昵称';
+        showMsg(nicknameMsg, '网络异常，请检查网络后重试', 'error');
+      });
+  });
+
+  /* ---------------- 修改密码 ---------------- */
+
+  passwordSave.addEventListener('click', function () {
+    if (passwordSave.disabled) return;
+    hideMsg(passwordMsg);
+
+    var current = currentPassword.value;
+    var next = newPassword.value;
+    var next2 = newPassword2.value;
+
+    if (!current) {
+      showMsg(passwordMsg, '请输入当前密码', 'error');
+      currentPassword.focus();
+      return;
+    }
+    if (next.length < 8 || next.length > 72) {
+      showMsg(passwordMsg, '新密码长度需为 8~72 位', 'error');
+      newPassword.focus();
+      return;
+    }
+    if (next !== next2) {
+      showMsg(passwordMsg, '两次输入的新密码不一致', 'error');
+      newPassword2.focus();
+      return;
+    }
+    if (next === current) {
+      showMsg(passwordMsg, '新密码不能与当前密码相同', 'error');
+      newPassword.focus();
+      return;
+    }
+
+    passwordSave.disabled = true;
+    passwordSave.textContent = '提交中…';
+
+    fetch('/api/auth/password', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: current, newPassword: next })
+    })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        passwordSave.disabled = false;
+        passwordSave.textContent = '修改密码';
+        if (data && data.ok) {
+          currentPassword.value = '';
+          newPassword.value = '';
+          newPassword2.value = '';
+          showMsg(passwordMsg, data.message || '密码已修改，其他设备已退出登录', 'ok');
+        } else {
+          showMsg(passwordMsg, (data && data.message) || '修改失败，请稍后再试', 'error');
+        }
+      })
+      .catch(function () {
+        passwordSave.disabled = false;
+        passwordSave.textContent = '修改密码';
+        showMsg(passwordMsg, '网络异常，请检查网络后重试', 'error');
+      });
+  });
+
+  /* ---------------- 重置登录凭证（点两次确认） ---------------- */
+
+  var resetArmed = false;
+  var resetTimer = null;
+
+  function disarmReset() {
+    resetArmed = false;
+    if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
+    resetCred.classList.remove('confirming');
+    resetCred.textContent = '重置登录凭证';
+  }
+
+  resetCred.addEventListener('click', function () {
+    if (resetCred.disabled) return;
+
+    if (!resetArmed) {
+      resetArmed = true;
+      hideMsg(resetMsg);
+      resetCred.classList.add('confirming');
+      resetCred.textContent = '再点一次确认重置';
+      resetTimer = setTimeout(disarmReset, 4000);
+      return;
+    }
+
+    // 第二次点击：真正执行
+    if (resetTimer) { clearTimeout(resetTimer); resetTimer = null; }
+    resetArmed = false;
+    resetCred.classList.remove('confirming');
+    resetCred.disabled = true;
+    resetCred.textContent = '重置中…';
+
+    fetch('/api/auth/reset-credential', {
+      method: 'POST',
+      credentials: 'same-origin'
+    })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        resetCred.disabled = false;
+        resetCred.textContent = '重置登录凭证';
+        if (data && data.ok) {
+          showMsg(resetMsg, data.message || '登录凭证已重置，其他设备需要重新登录', 'ok');
+        } else {
+          showMsg(resetMsg, (data && data.message) || '重置失败，请稍后再试', 'error');
+        }
+      })
+      .catch(function () {
+        resetCred.disabled = false;
+        resetCred.textContent = '重置登录凭证';
+        showMsg(resetMsg, '网络异常，请检查网络后重试', 'error');
+      });
+  });
+
+  /* ---------------- 退出登录 ---------------- */
+
+  logoutBtn.addEventListener('click', function () {
+    if (logoutBtn.disabled) return;
+    hideMsg(logoutMsg);
+    logoutBtn.disabled = true;
+    logoutBtn.textContent = '退出中…';
+
+    fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        if (data && data.ok) {
+          location.replace('/games/');
+          return;
+        }
+        logoutBtn.disabled = false;
+        logoutBtn.textContent = '退出登录';
+        showMsg(logoutMsg, (data && data.message) || '退出失败，请稍后再试', 'error');
+      })
+      .catch(function () {
+        logoutBtn.disabled = false;
+        logoutBtn.textContent = '退出登录';
+        showMsg(logoutMsg, '网络异常，请检查网络后重试', 'error');
+      });
+  });
+})();
+</script>
+</body>
+</html>

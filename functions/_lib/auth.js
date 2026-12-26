@@ -89,8 +89,42 @@ export function clientIp(request) {
 
 /* ---------------- 校验规则 ---------------- */
 
+// 用户名：只允许 ASCII 字母、数字、下划线，3~20 位（登录用，注册后不可修改）
+const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+// 昵称：在用户名允许的字符之外，还可以包含中文汉字，2~20 位
+const NICKNAME_RE = /^[A-Za-z0-9_\u4e00-\u9fff]{2,20}$/;
+
+// 零宽字符、方向控制符、组合附加符号、各种不可见填充符等
+// 这些字符即使混在合法字符中间也会被这里拦下，防止用“看起来一样”的名字冒充
+const INVISIBLE_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/;
+
+function checkName(value, kind) {
+  const isUsername = kind === 'username';
+  const label = isUsername ? '用户名' : '昵称';
+  const fallback = isUsername
+    ? '用户名只能包含字母、数字和下划线，长度 3~20 位'
+    : '昵称只能包含中文、字母、数字和下划线，长度 2~20 位';
+
+  if (typeof value !== 'string' || !value) return { ok: false, code: 'INVALID', message: fallback };
+  if (INVISIBLE_RE.test(value)) {
+    return { ok: false, code: 'INVISIBLE_CHAR', message: label + '不能包含零宽空格、控制字符等不可见字符' };
+  }
+  if (/\s/.test(value)) {
+    return { ok: false, code: 'WHITESPACE', message: label + '不能包含空格' };
+  }
+  // 严格白名单：整串必须全部由允许的字符组成
+  if (!(isUsername ? USERNAME_RE : NICKNAME_RE).test(value)) {
+    return { ok: false, code: 'INVALID', message: fallback };
+  }
+  return { ok: true, value };
+}
+
 export function validateUsername(username) {
-  return typeof username === 'string' && /^[A-Za-z0-9_\u4e00-\u9fa5]{3,20}$/.test(username);
+  return checkName(username, 'username');
+}
+
+export function validateNickname(nickname) {
+  return checkName(nickname, 'nickname');
 }
 
 export function validatePassword(password) {
@@ -222,10 +256,10 @@ export async function getSessionUser(request, env) {
   if (!token) return null;
   const tokenHash = await sha256Hex(token);
   const row = await env.DB.prepare(
-    'SELECT u.id AS id, u.username AS username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
+    'SELECT u.id AS id, u.username AS username, u.nickname AS nickname FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
   ).bind(tokenHash, nowSec()).first();
   if (!row) return null;
-  return { id: row.id, username: row.username };
+  return { id: row.id, username: row.username, nickname: row.nickname };
 }
 
 export async function destroySession(request, env) {
@@ -233,6 +267,17 @@ export async function destroySession(request, env) {
   if (!token) return;
   const tokenHash = await sha256Hex(token);
   await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+}
+
+export async function destroyAllSessions(env, userId) {
+  await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+}
+
+// 重置登录凭证：吊销该用户所有旧 token（含其他设备），给当前设备签发新 token
+export async function rotateSession(env, userId, request) {
+  await destroyAllSessions(env, userId);
+  const session = await createSession(env, userId, request);
+  return { 'Set-Cookie': sessionCookie(session.token, SESSION_TTL, request.url) };
 }
 
 /* ---------------- 频率限制 ---------------- */

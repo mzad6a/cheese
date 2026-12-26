@@ -22,7 +22,8 @@ export async function onRequestPost({ request, env }) {
     const ip = clientIp(request);
     const now = nowSec();
     const ipKey = 'ip:' + ip;
-    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    // 登录只认用户名（不认昵称），也不做 trim
+    const username = typeof body.username === 'string' ? body.username : '';
     const password = typeof body.password === 'string' ? body.password : '';
     const redirect = sanitizeRedirect(body.redirect);
 
@@ -52,7 +53,7 @@ export async function onRequestPost({ request, env }) {
 
     /* ---------- 校验账号密码 ---------- */
     const user = await env.DB.prepare(
-      'SELECT id, username, password_hash FROM users WHERE username = ?'
+      'SELECT id, username, nickname, password_hash FROM users WHERE username = ? COLLATE NOCASE'
     ).bind(username).first();
 
     let passwordOk = false;
@@ -67,7 +68,7 @@ export async function onRequestPost({ request, env }) {
     await clearAttempts(env, 'login_fail', userKey);
     const session = await createSession(env, user.id, request);
     return json(
-      { ok: true, user: { id: user.id, username: user.username }, redirect },
+      { ok: true, user: { id: user.id, username: user.username, nickname: user.nickname }, redirect },
       200,
       { 'Set-Cookie': sessionCookie(session.token, SESSION_TTL, request.url) }
     );

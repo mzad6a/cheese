@@ -1,9 +1,10 @@
 import {
   json, readJson, checkOrigin, clientIp, nowSec,
-  validateUsername, validatePassword, sanitizeRedirect,
+  validateUsername, validateNickname, validatePassword, sanitizeRedirect,
   hashPassword, createSession, sessionCookie,
   countAttempts, recordAttempt, SESSION_TTL
 } from '../../_lib/auth.js';
+import { verifyTurnstile } from '../../_lib/turnstile.js';
 
 export async function onRequestPost({ request, env }) {
   try {
@@ -25,44 +26,46 @@ export async function onRequestPost({ request, env }) {
     }
     await recordAttempt(env, 'register', ipKey);
 
-    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    // 不做 trim：空白、零宽字符等都必须原样暴露给严格校验
+    const username = typeof body.username === 'string' ? body.username : '';
+    const nickname = typeof body.nickname === 'string' ? body.nickname : '';
     const password = typeof body.password === 'string' ? body.password : '';
     const redirect = sanitizeRedirect(body.redirect);
 
-    if (!validateUsername(username)) {
-      return json({ ok: false, code: 'INVALID_USERNAME', message: '用户名需为 3~20 位中文、字母、数字或下划线' }, 400);
+    /* ---------- 用户名 / 昵称 / 密码规则 ---------- */
+    const usernameCheck = validateUsername(username);
+    if (!usernameCheck.ok) {
+      return json({ ok: false, code: 'INVALID_USERNAME', reason: usernameCheck.code, message: usernameCheck.message }, 400);
+    }
+    const nicknameCheck = validateNickname(nickname);
+    if (!nicknameCheck.ok) {
+      return json({ ok: false, code: 'INVALID_NICKNAME', reason: nicknameCheck.code, message: nicknameCheck.message }, 400);
     }
     if (!validatePassword(password)) {
       return json({ ok: false, code: 'INVALID_PASSWORD', message: '密码长度需为 8~72 位' }, 400);
     }
 
-    /* ---------- 图形验证码校验（一次性） ---------- */
-    const captchaId = typeof body.captchaId === 'string' ? body.captchaId : '';
-    const captchaCode = typeof body.captchaCode === 'string' ? body.captchaCode.trim().toUpperCase() : '';
-    if (!captchaId || !captchaCode) {
-      return json({ ok: false, code: 'CAPTCHA_REQUIRED', message: '请输入图片验证码' }, 400);
+    /* ---------- Turnstile 人机校验 ---------- */
+    const ts = await verifyTurnstile(env, body.turnstileToken, ip);
+    if (!ts.ok) {
+      const unavailable = ts.code === 'server_misconfigured' || ts.code === 'network';
+      return json({
+        ok: false,
+        code: unavailable ? 'TURNSTILE_UNAVAILABLE' : 'TURNSTILE_FAILED',
+        message: unavailable ? '人机验证服务暂时不可用，请稍后再试' : '人机验证未通过，请重新完成验证'
+      }, unavailable ? 503 : 400);
     }
 
-    let row = null;
-    try {
-      row = await env.DB.prepare('SELECT answer, expires_at FROM captchas WHERE id = ?').bind(captchaId).first();
-    } catch (e) { /* ignore */ }
-    // 不管对错都删除，防止同一张验证码被反复尝试
-    try {
-      await env.DB.prepare('DELETE FROM captchas WHERE id = ?').bind(captchaId).run();
-    } catch (e) { /* ignore */ }
+    /* ---------- 用户名 / 昵称查重（均不区分大小写，且用户名与昵称之间也不能互相重复） ---------- */
+    const findName = (value) => env.DB.prepare(
+      'SELECT id FROM users WHERE username = ? COLLATE NOCASE OR nickname = ? COLLATE NOCASE'
+    ).bind(value, value).first();
 
-    if (!row || row.expires_at < now) {
-      return json({ ok: false, code: 'CAPTCHA_EXPIRED', message: '验证码已过期，请点击图片刷新' }, 400);
+    if (await findName(username)) {
+      return json({ ok: false, code: 'USERNAME_TAKEN', message: '这个用户名已经被使用了（不能和其他人的用户名或昵称重复）' }, 409);
     }
-    if (row.answer !== captchaCode) {
-      return json({ ok: false, code: 'CAPTCHA_INVALID', message: '验证码不正确，请重新输入' }, 400);
-    }
-
-    /* ---------- 用户名查重 ---------- */
-    const exists = await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(username).first();
-    if (exists) {
-      return json({ ok: false, code: 'USERNAME_TAKEN', message: '这个用户名已经被注册了' }, 409);
+    if (await findName(nickname)) {
+      return json({ ok: false, code: 'NICKNAME_TAKEN', message: '这个昵称已经被使用了（不能和其他人的用户名或昵称重复）' }, 409);
     }
 
     /* ---------- 创建用户 ---------- */
@@ -70,10 +73,17 @@ export async function onRequestPost({ request, env }) {
     let result;
     try {
       result = await env.DB.prepare(
-        'INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)'
-      ).bind(username, passwordHash, now).run();
+        'INSERT INTO users (username, nickname, password_hash, created_at) VALUES (?, ?, ?, ?)'
+      ).bind(username, nickname, passwordHash, now).run();
     } catch (e) {
-      return json({ ok: false, code: 'USERNAME_TAKEN', message: '这个用户名已经被注册了' }, 409);
+      // 并发注册时由数据库唯一索引兜底，再查一次判断是哪个冲突
+      if (await findName(username)) {
+        return json({ ok: false, code: 'USERNAME_TAKEN', message: '这个用户名已经被使用了（不能和其他人的用户名或昵称重复）' }, 409);
+      }
+      if (await findName(nickname)) {
+        return json({ ok: false, code: 'NICKNAME_TAKEN', message: '这个昵称已经被使用了（不能和其他人的用户名或昵称重复）' }, 409);
+      }
+      throw e;
     }
 
     const userId = result.meta && result.meta.last_row_id;
@@ -84,7 +94,7 @@ export async function onRequestPost({ request, env }) {
     /* ---------- 自动登录 ---------- */
     const session = await createSession(env, userId, request);
     return json(
-      { ok: true, user: { id: userId, username }, redirect },
+      { ok: true, user: { id: userId, username, nickname }, redirect },
       201,
       { 'Set-Cookie': sessionCookie(session.token, SESSION_TTL, request.url) }
     );
