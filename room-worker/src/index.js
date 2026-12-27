@@ -230,6 +230,7 @@ export class WuziqiLobby extends DurableObject {
     if (!profile) return json({ ok: false, code: 'BAD_USER', message: '用户信息无效' }, 400);
 
     const now = Date.now();
+    if (this.prune(now)) await this.save();
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -255,6 +256,10 @@ export class WuziqiLobby extends DurableObject {
 
     if (msg.type === 'ping') {
       ws.serializeAttachment({ ...att, lastSeen: now });
+      if (this.prune(now)) {
+        await this.save();
+        this.broadcastLobby();
+      }
       safeSend(ws, { type: 'pong', t: now });
       return;
     }
@@ -291,6 +296,16 @@ export class WuziqiLobby extends DurableObject {
       if (!room || (room.status !== 'waiting' && room.status !== 'playing' && room.status !== 'finished')) {
         delete this.rooms[id];
         changed = true;
+        continue;
+      }
+      if (room.status === 'finished') {
+        // 新记录使用 finishedAt；旧大厅记录没有该字段时，用 startedAt/createdAt 兜底清理。
+        const finishedAt = Number(room.finishedAt || room.startedAt || room.createdAt || 0);
+        if (finishedAt && now - finishedAt >= FINISHED_TTL_MS) {
+          delete this.rooms[id];
+          this.recent[id] = now;
+          changed = true;
+        }
       }
     }
     return changed;
@@ -712,6 +727,7 @@ export class WuziqiRoom extends DurableObject {
       round: s.round,
       createdAt: s.createdAt,
       startedAt: s.startedAt,
+      finishedAt: s.finishedAt,
       black: summaryPlayer(s.players.black),
       white: summaryPlayer(s.players.white),
       spectators: this.countSpectators()
@@ -1136,6 +1152,10 @@ export class WuziqiRoom extends DurableObject {
         if (a && a.role === 'room') this.closedCids.add(a.cid);
         safeSend(ws, { type: 'closed', code: 'ROOM_EXPIRED', message: '房间已结束并关闭' });
       }
+      try {
+        const lobby = this.env.WUZIQI_LOBBY;
+        if (lobby) await lobby.getByName('main').removeRoom(roomId);
+      } catch (e) { /* 大厅不可用时，由大厅的 finishedAt TTL 兜底清理 */ }
       try { await this.ctx.storage.deleteAll(); } catch (e) { /* ignore */ }
       setTimeout(() => {
         for (const ws of sockets) safeClose(ws, CLOSE_EXPIRED, 'ROOM_EXPIRED');
