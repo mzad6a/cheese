@@ -1,0 +1,21 @@
+name = "cheese-wuziqi-room"
+main = "src/index.js"
+compatibility_date = "2026-12-26"
+
+# 两个 SQLite 后端的 Durable Object 类（Workers 免费版可用）。
+# Pages 侧的 wrangler.toml 通过 script_name 绑定同一个 Worker。
+[[durable_objects.bindings]]
+name = "WUZIQI_ROOM"
+class_name = "WuziqiRoom"
+
+[[durable_objects.bindings]]
+name = "WUZIQI_LOBBY"
+class_name = "WuziqiLobby"
+
+[exports.WuziqiRoom]
+type = "durable-object"
+storage = "sqlite"
+
+[exports.WuziqiLobby]
+type = "durable-object"
+storage = "sqlite"

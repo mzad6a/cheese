@@ -132,9 +132,6 @@
     0% { left: -60%; }
     55%, 100% { left: 130%; }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .account-title, .account-title::after { animation: none; }
-  }
 
   .header { text-align: center; margin: 28px 0 30px; }
   .header h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: 2px; }
@@ -147,6 +144,7 @@
   }
 
   .card {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -167,13 +165,131 @@
     transform: translateY(-3px);
   }
   .card.available:active { transform: scale(0.96); }
+  .card.available:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
   .card.disabled { opacity: 0.42; cursor: not-allowed; }
 
   .card .icon { font-size: 42px; margin-bottom: 10px; line-height: 1; }
   .card .name { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
   .card .desc { font-size: 12px; color: #64748b; }
   .card.available .desc { color: #94a3b8; }
+  .card .corner-tag {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: #bfdbfe;
+    background: rgba(37, 99, 235, 0.22);
+    border: 1px solid rgba(96, 165, 250, 0.4);
+    line-height: 1.5;
+    pointer-events: none;
+  }
+  .card.online {
+    background: linear-gradient(160deg, rgba(37,99,235,0.16) 0%, rgba(255,255,255,0.04) 62%);
+    border-color: rgba(96,165,250,0.26);
+  }
 
+  /* 登录提示弹窗（复刻扫雷弹窗风格） */
+  .overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(3, 7, 18, 0.78);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+    animation: overlayIn 0.22s ease-out;
+  }
+  .overlay.hidden { display: none; }
+  .overlay.closing {
+    animation: overlayOut 0.18s ease-in forwards;
+    pointer-events: none;
+  }
+  .panel {
+    background: #151d2e;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    padding: 24px;
+    width: 100%;
+    max-width: 320px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    animation: panelIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .overlay.closing .panel { animation: panelOut 0.18s ease-in forwards; }
+  .panel h2 {
+    margin: 0 0 8px;
+    font-size: 22px;
+    animation: titlePop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.08s both;
+  }
+  .panel p {
+    margin: 0 0 20px;
+    color: #94a3b8;
+    font-size: 14px;
+    animation: fadeUp 0.4s ease-out 0.14s both;
+  }
+  .panel button {
+    width: 100%;
+    padding: 11px;
+    border-radius: 10px;
+    border: none;
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    animation: fadeUp 0.4s ease-out 0.2s both;
+    transition: transform .1s, box-shadow .2s, background .15s;
+  }
+  .panel button.primary {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff;
+  }
+  .panel button.primary:hover { box-shadow: 0 6px 18px rgba(37,99,235,0.45); }
+  .panel button.primary:active { transform: scale(0.97); }
+  .panel button.ghost {
+    margin-top: 10px;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.14);
+    color: #cbd5e1;
+    animation-delay: 0.25s;
+  }
+  .panel button.ghost:hover { background: rgba(255,255,255,0.13); color: #f1f5f9; }
+  .panel button.ghost:active { transform: scale(0.97); }
+  .panel button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+
+  @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes overlayOut { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes panelIn {
+    0%   { opacity: 0; transform: translateY(24px) scale(0.88); }
+    60%  { opacity: 1; transform: translateY(-5px) scale(1.03); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes panelOut {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to   { opacity: 0; transform: translateY(12px) scale(0.95); }
+  }
+  @keyframes titlePop {
+    0%   { opacity: 0; transform: scale(0.6); }
+    70%  { opacity: 1; transform: scale(1.12); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .account-title, .account-title::after,
+    .overlay, .panel, .panel h2, .panel p, .panel button { animation: none; }
+    .overlay.closing { opacity: 0; }
+    .overlay.closing .panel { opacity: 0; }
+  }
   @media (max-width: 360px) {
     .grid { grid-template-columns: 1fr; }
   }
@@ -201,8 +317,15 @@
 
     <a href="/games/wuziqi/" class="card available">
       <div class="icon">⚫</div>
-      <div class="name">五子棋</div>
+      <div class="name">单机五子棋</div>
       <div class="desc">人机对战</div>
+    </a>
+
+    <a href="/games/wuziqi-online/" class="card available online" id="onlineCard">
+      <span class="corner-tag">联机</span>
+      <div class="icon">🌐</div>
+      <div class="name">联机五子棋</div>
+      <div class="desc">实时对战 · 观战 · 聊天</div>
     </a>
 
     <div class="card disabled">
@@ -218,14 +341,97 @@
     </div>
   </div>
 </div>
+
+<!-- 未登录提示弹窗 -->
+<div id="loginOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle" aria-describedby="loginText">
+  <div class="panel">
+    <h2 id="loginTitle">🔒 需要登录</h2>
+    <p id="loginText">登录后才能进入联机五子棋大厅</p>
+    <button id="goLoginBtn" class="primary" type="button">去登录</button>
+    <button id="cancelLoginBtn" class="ghost" type="button">取消</button>
+  </div>
+</div>
+
 <script>
 (function () {
   'use strict';
 
   var area = document.getElementById('accountArea');
-  if (!area) return;
+  var onlineCard = document.getElementById('onlineCard');
+  var overlayEl = document.getElementById('loginOverlay');
+  var goLoginBtn = document.getElementById('goLoginBtn');
+  var cancelLoginBtn = document.getElementById('cancelLoginBtn');
+  var LOGIN_URL = '/login?=/games/wuziqi-online/';
+  var ONLINE_URL = '/games/wuziqi-online/';
+
+  var authState = 'loading'; // loading | user | guest
+  var closingTimer = null;
+
+  function fetchMe() {
+    return fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        if (data && data.ok && data.user) {
+          authState = 'user';
+          return data.user;
+        }
+        authState = 'guest';
+        return null;
+      })
+      .catch(function () {
+        authState = 'guest';
+        return null;
+      });
+  }
+
+  /* ---------------- 弹窗 ---------------- */
+
+  function openLoginModal() {
+    if (!overlayEl) return;
+    clearTimeout(closingTimer);
+    overlayEl.classList.remove('closing');
+    overlayEl.classList.remove('hidden');
+    try { goLoginBtn.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+
+  function closeLoginModal(restoreFocus) {
+    if (!overlayEl || overlayEl.classList.contains('hidden')) return;
+    if (overlayEl.classList.contains('closing')) return;
+    overlayEl.classList.add('closing');
+    clearTimeout(closingTimer);
+    closingTimer = setTimeout(function () {
+      overlayEl.classList.add('hidden');
+      overlayEl.classList.remove('closing');
+      if (restoreFocus && onlineCard) {
+        try { onlineCard.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+      }
+    }, 180);
+  }
+
+  if (overlayEl) {
+    // 点击遮罩空白处关闭
+    overlayEl.addEventListener('click', function (ev) {
+      if (ev.target === overlayEl) closeLoginModal(true);
+    });
+    document.addEventListener('keydown', function (ev) {
+      if ((ev.key === 'Escape' || ev.key === 'Esc') && !overlayEl.classList.contains('hidden')) {
+        closeLoginModal(true);
+      }
+    });
+    if (cancelLoginBtn) {
+      cancelLoginBtn.addEventListener('click', function () { closeLoginModal(true); });
+    }
+    if (goLoginBtn) {
+      goLoginBtn.addEventListener('click', function () {
+        window.location.href = LOGIN_URL;
+      });
+    }
+  }
+
+  /* ---------------- 账号状态 ---------------- */
 
   function renderLogin() {
+    if (!area) return;
     area.innerHTML = '';
     var link = document.createElement('a');
     link.href = '/login?=/games/';
@@ -235,6 +441,7 @@
   }
 
   function renderUser(user) {
+    if (!area) return;
     area.innerHTML = '';
     var link = document.createElement('a');
     link.href = '/user/';
@@ -270,13 +477,31 @@
     area.appendChild(link);
   }
 
-  fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
-    .then(function (r) { return r.json().catch(function () { return null; }); })
-    .then(function (data) {
-      if (data && data.ok && data.user) renderUser(data.user);
-      else renderLogin();
-    })
-    .catch(function () { renderLogin(); });
+  var mePromise = fetchMe().then(function (user) {
+    if (user) renderUser(user);
+    else renderLogin();
+    return user;
+  });
+
+  /* ---------------- 联机五子棋入口 ---------------- */
+
+  if (onlineCard) {
+    onlineCard.addEventListener('click', function (ev) {
+      // 已登录：交给链接正常跳转
+      if (authState === 'user') return;
+      // 未登录：拦截跳转，弹出登录提示
+      ev.preventDefault();
+      if (authState === 'guest') {
+        openLoginModal();
+        return;
+      }
+      // 登录状态还在加载：等结果出来再决定进大厅还是弹窗
+      mePromise.then(function (user) {
+        if (user) window.location.href = ONLINE_URL;
+        else openLoginModal();
+      });
+    });
+  }
 })();
 </script>
 </body>

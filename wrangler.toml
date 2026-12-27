@@ -9,3 +9,14 @@ TURNSTILE_SITE_KEY = "0x4AAAAAAHCU4eOSKXSLd39m"
 binding = "DB"
 database_name = "users-db"
 database_id = "e0a596bc-19ae-422b-936d-580a1572a1f6"
+
+# 联机五子棋的 Durable Object 位于独立 Worker（room-worker/）中，由 Pages Functions 通过绑定调用
+[[durable_objects.bindings]]
+name = "WUZIQI_ROOM"
+class_name = "WuziqiRoom"
+script_name = "cheese-wuziqi-room"
+
+[[durable_objects.bindings]]
+name = "WUZIQI_LOBBY"
+class_name = "WuziqiLobby"
+script_name = "cheese-wuziqi-room"

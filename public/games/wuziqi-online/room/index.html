@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>联机五子棋 · 房间</title>
+<link rel="stylesheet" href="/games/wuziqi-online/room/room.css">
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <a id="backLink" class="top-btn" href="/games/wuziqi-online/">← 大厅</a>
+    <h1 id="pageTitle">联机五子棋</h1>
+    <button id="leaveBtn" class="top-btn danger hidden" type="button">退出房间</button>
+  </div>
+
+  <!-- 进入房间前 / 房间关闭 / 被拒绝时的提示 -->
+  <section id="gate" class="gate" aria-live="polite">
+    <div id="gateIcon" class="gate-icon spin">⏳</div>
+    <h2 id="gateTitle">正在进入房间…</h2>
+    <p id="gateDesc">正在连接服务器，请稍候</p>
+    <div id="gateActions" class="gate-actions"></div>
+  </section>
+
+  <!-- 房间主体 -->
+  <main id="roomMain" class="layout hidden">
+    <section class="play-col">
+      <div class="players-bar">
+        <div id="pBlackCard" class="pcard black">
+          <span id="pBlackAvatar" class="avatar">👤</span>
+          <div class="pcard-meta">
+            <div class="pname-line">
+              <span id="pBlackName" class="pname">等待加入…</span>
+              <span id="pBlackTitle" class="title-badge hidden"></span>
+              <span id="pBlackYou" class="you-tag hidden">你</span>
+            </div>
+            <div id="pBlackSub" class="psub">黑方 · 先手</div>
+          </div>
+        </div>
+        <div class="turn-vs">
+          <span>VS</span>
+          <span id="roundTag" class="round-tag">第 1 局</span>
+        </div>
+        <div id="pWhiteCard" class="pcard white">
+          <span id="pWhiteAvatar" class="avatar vacant">＋</span>
+          <div class="pcard-meta">
+            <div class="pname-line">
+              <span id="pWhiteName" class="pname muted">等待玩家加入…</span>
+              <span id="pWhiteTitle" class="title-badge hidden"></span>
+              <span id="pWhiteYou" class="you-tag hidden">你</span>
+            </div>
+            <div id="pWhiteSub" class="psub">白方 · 后手</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="statusbar" role="status" aria-live="polite">
+        <div class="status-main">
+          <div id="statusText" class="status-text">连接中…</div>
+          <div id="statusSub" class="status-sub"></div>
+        </div>
+        <div id="connStatus" class="conn connecting">
+          <span class="dot"></span><span id="connText">连接中</span>
+        </div>
+      </div>
+
+      <div id="resultStrip" class="result-strip hidden">
+        <span id="resultStripText" class="result-strip-text">本局结束</span>
+        <button id="resultStripBtn" class="btn primary" type="button">查看结果</button>
+      </div>
+
+      <div id="boardStage" class="board-stage">
+        <div id="boardWrap" class="board-wrap">
+          <div id="board" class="board" role="grid" aria-label="五子棋棋盘"></div>
+        </div>
+        <div id="reconnectOverlay" class="reconnect-overlay hidden">
+          <div class="reconnect-spinner"></div>
+          <div id="reconnectText" class="reconnect-text">连接已断开，正在重连…</div>
+          <div id="reconnectSub" class="reconnect-sub">你的座位和棋盘会被保留，请稍候</div>
+        </div>
+      </div>
+
+      <div id="remindBar" class="remind-bar hidden" role="status" aria-live="polite"></div>
+
+      <div id="waitBox" class="wait-box hidden">
+        <div id="waitTitle" class="wait-title">把房间号或邀请链接发给好友，对方加入后立即开局</div>
+        <div class="wait-line">
+          <span id="waitCode" class="wait-code">------</span>
+          <button id="waitCopyBtn" class="copy-btn" type="button">📋 复制邀请链接</button>
+        </div>
+        <div class="wait-tip">你执黑先手 · 好友加入后执白后手 · 其他朋友可随时进来观战和聊天</div>
+      </div>
+    </section>
+
+    <aside class="side-col">
+      <div class="info-card">
+        <div class="info-row">
+          <span class="info-label">房间号</span>
+          <span id="roomIdText" class="room-id-text">------</span>
+          <button id="copyInviteBtn" class="copy-btn" type="button">📋 复制邀请</button>
+        </div>
+        <div class="info-chips">
+          <span id="chipRole" class="chip">观战中</span>
+          <span id="chipRound" class="chip">第 1 局</span>
+          <span id="chipSpec" class="chip">👁 观战 0 人</span>
+        </div>
+      </div>
+
+      <div class="chat-card">
+        <div class="chat-head">
+          <span>💬 房间聊天</span>
+          <span id="chatHint" class="chat-hint">单条最多 100 字</span>
+        </div>
+        <div id="chatList" class="chat-list" aria-live="polite"></div>
+        <div id="chatError" class="chat-error hidden" role="alert"></div>
+        <form id="chatForm" class="chat-form" autocomplete="off">
+          <div class="chat-input-row">
+            <textarea id="chatInput" class="chat-input" rows="1" placeholder="说点什么…（Enter 发送）" enterkeyhint="send" aria-label="聊天内容"></textarea>
+            <button id="chatSend" class="chat-send" type="submit">发送</button>
+          </div>
+          <div class="chat-foot">
+            <span id="chatCount" class="chat-count">0/100</span>
+            <span id="chatTip">理性交流，文明观赛</span>
+          </div>
+        </form>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- 结算弹窗 -->
+<div id="resultOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+  <div class="panel result-panel">
+    <div id="resultEmoji" class="result-emoji">🏆</div>
+    <h2 id="resultTitle">对局结束</h2>
+    <p id="resultDesc" class="result-desc"></p>
+    <p id="resultRematch" class="result-rematch"></p>
+    <div class="result-actions">
+      <button id="rematchBtn" class="btn primary" type="button">再来一局（交换黑白）</button>
+      <button id="resultCloseBtn" class="btn ghost" type="button">查看棋盘</button>
+    </div>
+    <button id="resultLeaveBtn" class="link-btn" type="button">退出房间，返回大厅</button>
+  </div>
+</div>
+
+<!-- 离开确认弹窗 -->
+<div id="confirmOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="panel">
+    <h2 id="confirmTitle">退出对局？</h2>
+    <p id="confirmDesc"></p>
+    <div class="panel-actions">
+      <button id="confirmCancel" class="btn ghost" type="button">继续对局</button>
+      <button id="confirmOk" class="btn danger" type="button">认输并退出</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="/games/wuziqi-online/shared.js"></script>
+<script src="/games/wuziqi-online/room/room.js"></script>
+</body>
+</html>
