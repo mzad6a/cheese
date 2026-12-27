@@ -345,6 +345,7 @@
   .status-pill.waiting .pill-dot { animation: connBlink 1.4s infinite; }
   .status-pill.playing { color: #34d399; background: rgba(52,211,153,0.1); border-color: rgba(52,211,153,0.28); }
   .status-pill.playing .pill-dot { animation: connPulse 2s infinite; }
+  .status-pill.finished { color: #c4b5fd; background: rgba(139,92,246,0.1); border-color: rgba(167,139,250,0.28); }
 
   .players {
     display: grid;
@@ -525,7 +526,7 @@
 <body>
 <div class="app">
   <div class="topbar">
-    <a href="/games/wuziqi-online/" class="top-btn">← 大厅</a>
+    <a href="/games/" class="top-btn">← 大厅</a>
     <h1>🌐 联机五子棋</h1>
     <button id="refreshBtn" class="top-btn" type="button" title="重新连接并刷新房间列表">⟳ 刷新</button>
   </div>
@@ -687,6 +688,9 @@
         actions.push({ label: '加入房间', href: base, kind: 'primary' });
         actions.push({ label: '观战', href: base + '&spectate=1', kind: 'ghost' });
       }
+    } else if (room.status === 'finished') {
+      if (isPlayer) actions.push({ label: '查看结算', href: base, kind: 'primary' });
+      else actions.push({ label: '观战结算', href: base + '&spectate=1', kind: 'primary' });
     } else {
       if (isPlayer) actions.push({ label: '进入对局', href: base, kind: 'primary' });
       else actions.push({ label: '观战', href: base + '&spectate=1', kind: 'primary' });
@@ -697,7 +701,7 @@
   function buildPlayerBlock(side, p, room) {
     var cls = 'player ' + side;
     if (!p) cls += ' vacant';
-    else if (p.connected === false) cls += ' offline';
+    else if (p.leftAfterFinish || (room.status !== 'finished' && p.connected === false)) cls += ' offline';
     var wrap = WZQ.el('div', cls);
 
     var avWrap = WZQ.el('span', 'avatar-wrap');
@@ -724,7 +728,10 @@
 
       var subText = side === 'black' ? '黑方 · 先手' : '白方 · 后手';
       var subCls = 'player-sub';
-      if (p.connected === false) {
+      if (p.leftAfterFinish) {
+        subCls += ' warn';
+        subText = '已退出房间';
+      } else if (p.connected === false) {
         subCls += ' warn';
         if (room.status === 'waiting') subText = '掉线 · 等待重连';
         else if (room.status === 'playing') subText = '掉线 · 30 秒内未回判负';
@@ -742,7 +749,8 @@
   function buildRoomCard(room) {
     var id = String(room.id || '');
     var isPlaying = room.status === 'playing';
-    var card = WZQ.el('article', 'room-card ' + (isPlaying ? 'status-playing' : 'status-waiting'));
+    var isFinished = room.status === 'finished';
+    var card = WZQ.el('article', 'room-card ' + (isPlaying ? 'status-playing' : isFinished ? 'status-finished' : 'status-waiting'));
     card.dataset.roomId = id;
 
     var top = WZQ.el('div', 'room-top');
@@ -756,9 +764,9 @@
     idWrap.appendChild(copyBtn);
     top.appendChild(idWrap);
 
-    var pill = WZQ.el('span', 'status-pill ' + (isPlaying ? 'playing' : 'waiting'));
+    var pill = WZQ.el('span', 'status-pill ' + (isPlaying ? 'playing' : isFinished ? 'finished' : 'waiting'));
     pill.appendChild(WZQ.el('span', 'pill-dot'));
-    pill.appendChild(document.createTextNode(isPlaying ? '对局中' : '等待中'));
+    pill.appendChild(document.createTextNode(isPlaying ? '对局中' : isFinished ? '已结束' : '等待中'));
     top.appendChild(pill);
     card.appendChild(top);
 
@@ -788,13 +796,14 @@
   }
 
   function renderRooms() {
-    var waiting = 0, playing = 0;
+    var waiting = 0, playing = 0, finished = 0;
     for (var i = 0; i < rooms.length; i++) {
       if (rooms[i].status === 'playing') playing++;
+      else if (rooms[i].status === 'finished') finished++;
       else waiting++;
     }
     $('roomCount').textContent = String(rooms.length);
-    $('roomsSummary').textContent = rooms.length ? ('等待 ' + waiting + ' · 对局 ' + playing) : '实时更新';
+    $('roomsSummary').textContent = rooms.length ? ('等待 ' + waiting + ' · 对局 ' + playing + (finished ? ' · 已结束 ' + finished : '')) : '实时更新';
 
     var sig = JSON.stringify(rooms) + '|' + (me ? me.id : 0);
     if (sig === lastRoomsSig) return;

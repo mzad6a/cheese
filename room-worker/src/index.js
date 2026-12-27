@@ -151,7 +151,8 @@ function summaryPlayer(p) {
     title: p.title,
     avatar: p.avatar,
     hasImg: !!p.hasImg,
-    connected: !!p.connected
+    connected: !!p.connected,
+    leftAfterFinish: !!p.leftAfterFinish
   };
 }
 
@@ -284,7 +285,7 @@ export class WuziqiLobby extends DurableObject {
       }
     }
     for (const [id, room] of Object.entries(this.rooms)) {
-      if (!room || !isActiveStatus(room.status)) {
+      if (!room || (room.status !== 'waiting' && room.status !== 'playing' && room.status !== 'finished')) {
         delete this.rooms[id];
         changed = true;
       }
@@ -293,10 +294,11 @@ export class WuziqiLobby extends DurableObject {
   }
 
   listRooms(now = Date.now()) {
-    const list = Object.values(this.rooms).filter(r => r && isActiveStatus(r.status));
+    const list = Object.values(this.rooms).filter(r => r && (r.status === 'waiting' || r.status === 'playing' || r.status === 'finished'));
     list.sort((a, b) => {
-      const wa = a.status === 'waiting' ? 0 : 1;
-      const wb = b.status === 'waiting' ? 0 : 1;
+      const rank = status => status === 'waiting' ? 0 : status === 'playing' ? 1 : 2;
+      const wa = rank(a.status);
+      const wb = rank(b.status);
       if (wa !== wb) return wa - wb;
       const ta = Number(a.startedAt || a.createdAt || 0);
       const tb = Number(b.startedAt || b.createdAt || 0);
@@ -366,7 +368,7 @@ export class WuziqiLobby extends DurableObject {
     const now = Date.now();
     const id = String(summary.id);
     this.prune(now);
-    if (isActiveStatus(summary.status)) {
+    if (summary.status === 'waiting' || summary.status === 'playing' || summary.status === 'finished') {
       this.rooms[id] = summary;
       delete this.recent[id];
       delete this.pending[id];
@@ -712,10 +714,14 @@ export class WuziqiRoom extends DurableObject {
     try {
       const lobby = this.env.WUZIQI_LOBBY;
       if (!lobby) return;
-      if (isActiveStatus(this.state.status)) {
+      if (this.state.status === 'waiting' || this.state.status === 'playing' || this.state.status === 'finished') {
         await lobby.getByName('main').updateRoom(this.buildSummary());
       }
     } catch (e) { /* 大厅暂时不可用时不影响房间本身 */ }
+  }
+
+  async syncLobbyFinished() {
+    await this.syncLobby();
   }
 
   async removeFromLobby() {
@@ -932,7 +938,8 @@ export class WuziqiRoom extends DurableObject {
   }
 
   async afterFinish(now) {
-    await this.removeFromLobby();
+    // 结束房间仍保留在大厅，供双方和观战者重新进入查看棋盘与再来一局。
+    await this.syncLobbyFinished();
     await this.scheduleAlarm(now);
   }
 
@@ -955,6 +962,25 @@ export class WuziqiRoom extends DurableObject {
     if (s.status === 'waiting' && color === BLACK) {
       // 等待中的房主解散房间；发起者直接回大厅，其他人看到“房间已解散”
       await this.dissolveRoom('房主已解散房间', ws);
+      return;
+    }
+
+    if (s.status === 'finished') {
+      const key = color === BLACK ? 'black' : 'white';
+      const p = s.players[key];
+      if (p) {
+        p.leftAfterFinish = true;
+        p.connected = false;
+      }
+      await this.save();
+      await this.syncLobby();
+      const bothLeft = !!(s.players.black && s.players.black.leftAfterFinish) && !!(s.players.white && s.players.white.leftAfterFinish);
+      if (bothLeft) {
+        await this.dissolveRoom('双方已退出房间，房间已关闭', ws);
+        return;
+      }
+      safeSend(ws, { type: 'left' });
+      safeClose(ws, 1000, 'LEFT');
       return;
     }
 
