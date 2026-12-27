@@ -171,6 +171,7 @@ function pushSystem(state, text, now) {
 }
 
 function createWaitingState(roomId, hostProfile, now) {
+  const hostStartsBlack = crypto.getRandomValues(new Uint32Array(1))[0] % 2 === 0;
   const state = {
     id: roomId,
     status: 'waiting',
@@ -178,7 +179,9 @@ function createWaitingState(roomId, hostProfile, now) {
     createdAt: now,
     startedAt: null,
     finishedAt: null,
-    players: { black: makePlayer(hostProfile, true), white: null },
+    players: hostStartsBlack
+      ? { black: makePlayer(hostProfile, true), white: null }
+      : { black: null, white: makePlayer(hostProfile, true) },
     board: createEmptyBoard(),
     turn: BLACK,
     moveCount: 0,
@@ -449,15 +452,14 @@ export class WuziqiRoom extends DurableObject {
       this.state = createWaitingState(roomId, profile, now);
       createdNow = true;
     } else if (wantCreate) {
-      // 房主刷新页面时 URL 里可能还带着 create=1，只要房主是本人就按重连处理
-      const host = this.state.players && this.state.players.black;
-      if (!host || host.id !== profile.id) {
+      // 房主刷新页面时 URL 里可能还带着 create=1，只要房主本人就按重连处理；房主可能执黑或执白
+      if (!this.colorOfUser(profile.id)) {
         return reject('ROOM_EXISTS', '房间号已被占用，请返回大厅重新创建');
       }
     }
 
     const state = this.state;
-    let color = createdNow ? BLACK : this.colorOfUser(profile.id);
+    let color = this.colorOfUser(profile.id);
     let joinedAsWhite = false;
     let reconnected = false;
     let firstSpectator = false;
@@ -476,20 +478,27 @@ export class WuziqiRoom extends DurableObject {
         }
         stateChanged = true;
       }
-    } else if (!createdNow && !color && !wantSpectate && state.status === 'waiting' && state.players.black && !state.players.white) {
-      if (!state.players.black.connected) {
-        // 房主掉线等待重连期间不接受新玩家入座，避免开局后一方立刻因超时判负
-        return reject('HOST_OFFLINE', '房主暂时掉线，请稍后再加入或先观战');
+    } else if (!createdNow && !color && !wantSpectate && state.status === 'waiting') {
+      const joinKey = state.players.black ? 'white' : 'black';
+      const otherKey = joinKey === 'black' ? 'white' : 'black';
+      const host = state.players[otherKey];
+      if (!host) {
+        // 正常状态下不会发生；防御性观战
+      } else {
+        if (!host.connected) {
+          // 房主掉线等待重连期间不接受新玩家入座，避免开局后一方立刻因超时判负
+          return reject('HOST_OFFLINE', '房主暂时掉线，请稍后再加入或先观战');
+        }
+        state.players[joinKey] = makePlayer(profile, true);
+        state.status = 'playing';
+        state.startedAt = now;
+        state.turn = BLACK;
+        state.round = state.round || 1;
+        color = joinKey === 'black' ? BLACK : WHITE;
+        joinedAsWhite = joinKey === 'white';
+        stateChanged = true;
+        pushSystem(state, `${profile.nickname} 加入房间，对局开始！黑方先手。`, now);
       }
-      state.players.white = makePlayer(profile, true);
-      state.status = 'playing';
-      state.startedAt = now;
-      state.turn = BLACK;
-      state.round = state.round || 1;
-      color = WHITE;
-      joinedAsWhite = true;
-      stateChanged = true;
-      pushSystem(state, `${profile.nickname} 加入房间，对局开始！黑方先手。`, now);
     } else if (!color) {
       // 观战者
       if (!this.hasActiveSpectatorSocket(profile.id)) {
@@ -923,6 +932,31 @@ export class WuziqiRoom extends DurableObject {
     }
   }
 
+  resetWaitingAfterLeave(s, remainingKey, now, message) {
+    const remaining = s.players[remainingKey];
+    if (!remaining) return false;
+    s.status = 'waiting';
+    s.round = (s.round || 1) + 1;
+    s.createdAt = s.createdAt || now;
+    s.startedAt = null;
+    s.finishedAt = null;
+    s.board = createEmptyBoard();
+    s.turn = BLACK;
+    s.moveCount = 0;
+    s.lastMove = null;
+    s.winLine = [];
+    s.result = null;
+    s.reminder = null;
+    s.rematch = { black: false, white: false };
+    s.cooldown = {};
+    s.players[remainingKey].connected = true;
+    s.players[remainingKey].leftAfterFinish = false;
+    s.players[remainingKey].disconnectedAt = null;
+    s.players[remainingKey].deadline = null;
+    pushSystem(s, message, now);
+    return true;
+  }
+
   finishGame(winnerColor, reason, now, message, winLine) {
     const s = this.state;
     s.status = 'finished';
@@ -959,7 +993,7 @@ export class WuziqiRoom extends DurableObject {
       return;
     }
 
-    if (s.status === 'waiting' && color === BLACK) {
+    if (s.status === 'waiting' && s.players[color === BLACK ? 'black' : 'white']) {
       // 等待中的房主解散房间；发起者直接回大厅，其他人看到“房间已解散”
       await this.dissolveRoom('房主已解散房间', ws);
       return;
@@ -967,35 +1001,41 @@ export class WuziqiRoom extends DurableObject {
 
     if (s.status === 'finished') {
       const key = color === BLACK ? 'black' : 'white';
-      const p = s.players[key];
-      if (p) {
-        p.leftAfterFinish = true;
-        p.connected = false;
-      }
-      await this.save();
-      await this.syncLobby();
-      const bothLeft = !!(s.players.black && s.players.black.leftAfterFinish) && !!(s.players.white && s.players.white.leftAfterFinish);
-      if (bothLeft) {
+      s.players[key] = null;
+      const remainingKey = key === 'black' ? 'white' : 'black';
+      const remaining = s.players[remainingKey];
+
+      if (!remaining) {
         await this.dissolveRoom('双方已退出房间，房间已关闭', ws);
         return;
       }
+
+      this.resetWaitingAfterLeave(s, remainingKey, now, '房间已重置，剩余玩家正在等待新对手加入。');
+      await this.save();
+      await this.syncLobby();
+      this.broadcastState(now);
       safeSend(ws, { type: 'left' });
       safeClose(ws, 1000, 'LEFT');
       return;
     }
 
     if (s.status === 'playing') {
-      const other = color === BLACK ? WHITE : BLACK;
-      const me = s.players[color === BLACK ? 'black' : 'white'];
-      const winner = s.players[other === BLACK ? 'black' : 'white'];
-      if (me) {
-        me.leftAfterFinish = true;
-        me.connected = false;
+      const leavingKey = color === BLACK ? 'black' : 'white';
+      const remainingKey = color === BLACK ? 'white' : 'black';
+      const me = s.players[leavingKey];
+      const winner = s.players[remainingKey];
+      s.players[leavingKey] = null;
+
+      if (!winner) {
+        await this.dissolveRoom('双方已退出房间，房间已关闭', ws);
+        return;
       }
-      this.finishGame(other, 'resign', now, `${roleLabel(color)} ${me.nickname} 认输，${roleLabel(other)} ${winner.nickname} 获胜！`, []);
+
+      this.resetWaitingAfterLeave(s, remainingKey, now,
+        `${roleLabel(color)} ${me.nickname} 认输并退出，房间已重置，${roleLabel(remainingKey === 'black' ? BLACK : WHITE)} ${winner.nickname} 正在等待新对手加入。`);
       await this.save();
+      await this.syncLobby();
       this.broadcastState(now);
-      await this.afterFinish(now);
       safeSend(ws, { type: 'left' });
       safeClose(ws, 1000, 'LEFT');
       return;
@@ -1161,7 +1201,7 @@ export class WuziqiRoom extends DurableObject {
     }
 
     // 3) 等待中的房主掉线超过 30 秒：解散房间
-    const host = state.players.black;
+    const host = state.players.black || state.players.white;
     if (state.status === 'waiting' && host && !host.connected && host.deadline && host.deadline <= now) {
       if (changed) await this.save();
       await this.dissolveRoom('房主超时未归，房间已解散');
