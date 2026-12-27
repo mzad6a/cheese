@@ -21,9 +21,9 @@ body {
 
 /* ---------------- 顶部栏 ---------------- */
 .topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 92px;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   margin: 6px 0 12px;
 }
@@ -914,6 +914,7 @@ body {
 }
 @media (max-width: 480px) {
   body { padding: 8px; padding-bottom: 24px; }
+  .topbar { grid-template-columns: 84px minmax(0, 1fr) 84px; }
   .topbar h1 { font-size: 18px; }
   .top-btn { width: 84px; height: 34px; font-size: 12.5px; }
   .pcard { padding: 8px 8px; gap: 7px; border-radius: 12px; }

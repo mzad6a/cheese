@@ -28,9 +28,9 @@
 
   /* 顶部栏 */
   .topbar {
-    display: flex;
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) 88px;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
     margin: 8px 0 14px;
   }
@@ -511,6 +511,7 @@
     .room-actions .btn { flex: 1; }
   }
   @media (max-width: 380px) {
+    .topbar { grid-template-columns: 76px minmax(0, 1fr) 76px; }
     .topbar h1 { font-size: 17px; }
     .top-btn { width: 76px; font-size: 12px; }
     .players { padding: 10px 8px; gap: 4px; }
@@ -524,7 +525,7 @@
 <body>
 <div class="app">
   <div class="topbar">
-    <a href="/games/" class="top-btn">← 游戏中心</a>
+    <a href="/games/wuziqi-online/" class="top-btn">← 大厅</a>
     <h1>🌐 联机五子棋</h1>
     <button id="refreshBtn" class="top-btn" type="button" title="重新连接并刷新房间列表">⟳ 刷新</button>
   </div>

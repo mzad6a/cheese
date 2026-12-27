@@ -225,7 +225,7 @@
     [['black', room.players.black], ['white', room.players.white]].forEach(function (pair) {
       var side = pair[0], p = pair[1];
       var card = pCards[side];
-      card.classList.toggle('offline', !!p && p.connected === false);
+      card.classList.toggle('offline', !!p && (p.leftAfterFinish || (room.status !== 'finished' && p.connected === false)));
       card.classList.toggle('active', !!p && room.status === 'playing' && room.turn === (side === 'black' ? 1 : 2));
     });
   }
@@ -235,7 +235,7 @@
     if (!p) return { text: '白方 · 后手', cls: '' };
     var base = S.role === side ? ('你 · ' + (side === 'black' ? '执黑先手' : '执白后手')) : (side === 'black' ? '黑方 · 先手' : '白方 · 后手');
     if (room.status === 'finished') {
-      return { text: base + (p.connected === false ? ' · 已离线' : ''), cls: '' };
+      return { text: base + (p.leftAfterFinish ? ' · 已退出' : ''), cls: p.leftAfterFinish ? 'warn' : '' };
     }
     if (p.connected === false) {
       var sec = remainSec(p.deadline, now);
@@ -257,7 +257,7 @@
       setText(pSubs[side], info.text);
       setClassName(pSubs[side], 'psub' + (info.cls ? ' ' + info.cls : ''));
       var card = pCards[side];
-      card.classList.toggle('offline', !!p && p.connected === false && room.status !== 'finished');
+      card.classList.toggle('offline', !!p && (p.leftAfterFinish || (room.status !== 'finished' && p.connected === false)));
       card.classList.toggle('active', !!p && room.status === 'playing' && room.turn === (side === 'black' ? 1 : 2));
     });
   }

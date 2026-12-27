@@ -136,6 +136,7 @@ function publicPlayer(p) {
     avatar: p.avatar,
     hasImg: !!p.hasImg,
     connected: !!p.connected,
+    leftAfterFinish: !!p.leftAfterFinish,
     disconnectedAt: p.disconnectedAt || null,
     deadline: p.deadline || null
   };
@@ -465,11 +466,13 @@ export class WuziqiRoom extends DurableObject {
       const p = state.players[key];
       if (p && !p.connected) {
         reconnected = true;
-        p.connected = true;
+        if (state.status !== 'finished') p.connected = true;
         p.disconnectedAt = null;
         p.deadline = null;
+        if (state.status !== 'finished') {
+          pushSystem(state, `${roleLabel(color)} ${p.nickname} 重新连接了。`, now);
+        }
         stateChanged = true;
-        pushSystem(state, `${roleLabel(color)} ${p.nickname} 重新连接了。`, now);
       }
     } else if (!createdNow && !color && !wantSpectate && state.status === 'waiting' && state.players.black && !state.players.white) {
       if (!state.players.black.connected) {
@@ -895,6 +898,7 @@ export class WuziqiRoom extends DurableObject {
       for (const k of ['black', 'white']) {
         const p = s.players[k];
         if (!p) continue;
+        p.leftAfterFinish = false;
         if (!p.connected) {
           p.disconnectedAt = p.disconnectedAt || now;
           p.deadline = now + DISCONNECT_GRACE_MS;
@@ -958,6 +962,10 @@ export class WuziqiRoom extends DurableObject {
       const other = color === BLACK ? WHITE : BLACK;
       const me = s.players[color === BLACK ? 'black' : 'white'];
       const winner = s.players[other === BLACK ? 'black' : 'white'];
+      if (me) {
+        me.leftAfterFinish = true;
+        me.connected = false;
+      }
       this.finishGame(other, 'resign', now, `${roleLabel(color)} ${me.nickname} 认输，${roleLabel(other)} ${winner.nickname} 获胜！`, []);
       await this.save();
       this.broadcastState(now);
@@ -1015,9 +1023,8 @@ export class WuziqiRoom extends DurableObject {
       await this.syncLobby();
       await this.scheduleAlarm(now);
     } else if (s.status === 'finished') {
-      p.connected = false;
-      p.disconnectedAt = now;
-      p.deadline = null;
+      // 结束房间不再因刷新或断线把玩家永久标成掉线。
+      // 只有认输主动退出才由 handleLeave 设置 leftAfterFinish。
       await this.save();
       this.broadcastState(now);
     }
