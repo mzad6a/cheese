@@ -28,6 +28,7 @@
     hasState: false,
     room: null,
     role: 'spectator',
+    guest: false,            // 未登录访客：可查看房间、观战，不能聊天/入座/落子
     serverOffset: 0,
     reconnectAttempt: 0,
     reconnectTimer: null,
@@ -80,6 +81,7 @@
   var roomIdTextEl = $('roomIdText'), copyInviteBtnEl = $('copyInviteBtn');
   var chipRoleEl = $('chipRole'), chipRoundEl = $('chipRound'), chipSpecEl = $('chipSpec');
   var chatListEl = $('chatList'), chatErrorEl = $('chatError'), chatFormEl = $('chatForm'), chatInputEl = $('chatInput'), chatSendEl = $('chatSend'), chatCountEl = $('chatCount'), chatHintEl = $('chatHint');
+  var chatLoginEl = $('chatLogin'), chatLoginBtnEl = $('chatLoginBtn');
   var resultOverlayEl = $('resultOverlay'), resultEmojiEl = $('resultEmoji'), resultTitleEl = $('resultTitle'), resultDescEl = $('resultDesc'), resultRematchEl = $('resultRematch'), rematchBtnEl = $('rematchBtn'), resultCloseBtnEl = $('resultCloseBtn'), resultLeaveBtnEl = $('resultLeaveBtn');
   var confirmOverlayEl = $('confirmOverlay'), confirmTitleEl = $('confirmTitle'), confirmDescEl = $('confirmDesc'), confirmCancelEl = $('confirmCancel'), confirmOkEl = $('confirmOk');
   var toastEl = $('toast');
@@ -273,7 +275,7 @@
     setText(chipRoundEl, '第 ' + room.round + ' 局');
     setText(chipSpecEl, '👁 观战 ' + (Number(room.spectatorCount) || 0) + ' 人');
     var roleCls = 'chip role-' + S.role;
-    var roleTxt = S.role === 'black' ? '你执黑方' : S.role === 'white' ? '你执白方' : '观战中';
+    var roleTxt = S.role === 'black' ? '你执黑方' : S.role === 'white' ? '你执白方' : (S.guest ? '游客观战' : '观战中');
     setText(chipRoleEl, roleTxt);
     setClassName(chipRoleEl, roleCls);
     setText(waitCopyBtnEl, '📋 复制邀请链接');
@@ -535,7 +537,24 @@
     setClassName(chatCountEl, 'chat-count' + (n >= CHAT_MAX ? ' full' : n >= 90 ? ' near' : ''));
   }
 
+  // 游客隐藏输入框、显示登录提示；登录用户显示输入框
+  function updateChatAccess() {
+    var guest = !!S.guest;
+    if (chatLoginEl) chatLoginEl.classList.toggle('hidden', !guest);
+    if (chatFormEl) chatFormEl.classList.toggle('hidden', guest);
+    chatInputEl.disabled = guest;
+    chatSendEl.disabled = guest || S.connState !== 'online';
+    if (chatLoginBtnEl) chatLoginBtnEl.href = '/login?=' + encodeURIComponent(window.location.pathname + window.location.search);
+    setText(chatHintEl, guest ? '登录后可聊天' : '单条最多 ' + CHAT_MAX + ' 字');
+    if (guest && S.pendingChat) {
+      chatInputEl.value = S.pendingChat.text;
+      syncChatCount();
+      S.pendingChat = null;
+    }
+  }
+
   function submitChat() {
+    if (S.guest) { showChatError('登录后才能聊天'); return; }
     var raw = chatInputEl.value;
     var text = raw.replace(/[\t\n\r]+/g, ' ').trim();
     if (!text) { showChatError('消息不能为空'); return; }
@@ -781,7 +800,7 @@
     S.connState = state;
     setClassName(connStatusEl, 'conn ' + state);
     setText(connTextEl, state === 'online' ? '在线' : state === 'connecting' ? '连接中' : '重连中…');
-    chatSendEl.disabled = state !== 'online';
+    chatSendEl.disabled = !!S.guest || state !== 'online';
     var showOverlay = !!S.hasState && state !== 'online' && !S.ended && !S.pageLeaving && !S.leaving;
     reconnectOverlayEl.classList.toggle('hidden', !showOverlay);
     if (state === 'connecting' && S.hasState && S.reconnectAttempt > 1) {
@@ -816,13 +835,6 @@
       try { old.onopen = null; old.onmessage = null; old.onclose = null; old.onerror = null; } catch (e) { /* ignore */ }
       try { old.close(); } catch (e) { /* ignore */ }
     }
-  }
-
-  function redirectToLogin() {
-    if (S.pageLeaving) return;
-    S.pageLeaving = true;
-    closeSocket();
-    window.location.replace('/login?=' + encodeURIComponent(window.location.pathname + window.location.search));
   }
 
   function buildWsQuery() {
@@ -907,9 +919,12 @@
       .then(function (res) {
         S.authChecking = false;
         if (S.pageLeaving || S.ended) return;
+        // 未登录不再跳转登录页：游客继续以访客观战身份重连
         var user = res.ok && res.data && res.data.ok && res.data.user ? res.data.user : null;
-        if (res.status === 401 || (res.ok && !user)) { redirectToLogin(); return; }
-        if (user) S.me = user;
+        if (user && !S.guest) {
+          S.me = user;
+          if (S.room) renderChat(false);
+        }
         scheduleReconnect();
         if (!S.hasState && S.reconnectAttempt >= 3) showGateError();
       })
@@ -950,13 +965,16 @@
     S.serverOffset = Number(msg.serverNow || Date.now()) - Date.now();
     S.room = msg.room;
     S.role = newRole;
+    // 是否游客以服务端下发为准（游客只能查看和观战，不能聊天）
+    S.guest = !!(msg.you && msg.you.guest);
+    if (S.guest) S.me = null;
     S.hasState = true;
     S.moveLockAt = 0;
     S.rematchPending = false;
     S.remindPending = false;
 
-    // 入座后把地址里的 create=1 / spectate=1 清理掉，避免复制地址给好友时对方被拒绝
-    if (S.role !== 'spectator' && (wantCreate || wantSpectate)) {
+    // 入座后（以及游客查看时）把地址里的 create=1 / spectate=1 清理掉，避免复制地址给好友时对方被拒绝
+    if ((S.role !== 'spectator' || S.guest) && (wantCreate || wantSpectate)) {
       wantCreate = false;
       wantSpectate = false;
       try { window.history.replaceState(null, '', cleanUrl()); } catch (e) { /* ignore */ }
@@ -981,6 +999,7 @@
     renderBoard();
     renderPlayersStatic();
     renderInfo();
+    updateChatAccess();
     updateDynamic();
     if (mergeChatMessages(msg.room.chat)) renderChat(true);
     syncResultUI();
@@ -992,6 +1011,13 @@
     var code = String(msg.code || '');
     var text = msg.message || '操作失败，请稍后再试';
     if (code.indexOf('CHAT_') === 0) {
+      if (code === 'CHAT_LOGIN_REQUIRED') {
+        // 服务端判定当前连接没有登录：立即切到游客只读状态
+        S.guest = true;
+        S.me = null;
+        updateChatAccess();
+        renderInfo();
+      }
       if (S.pendingChat && !chatInputEl.value) {
         chatInputEl.value = S.pendingChat.text;
         syncChatCount();
@@ -1041,6 +1067,14 @@
         { label: '改为观战进入', kind: 'primary', href: '/games/room/?id=' + encodeURIComponent(roomId) + '&spectate=1' },
         { label: '返回大厅', kind: 'ghost', href: LOBBY_URL }
       ];
+    } else if (code === 'LOGIN_REQUIRED') {
+      icon = '🔐';
+      title = '登录后才能创建房间';
+      desc = msg.message || '请先登录账号，再创建或加入联机房间。';
+      actions = [
+        { label: '去登录', kind: 'primary', href: '/login?=' + encodeURIComponent(window.location.pathname + window.location.search) },
+        { label: '返回大厅', kind: 'ghost', href: LOBBY_URL }
+      ];
     } else {
       actions = [{ label: '返回大厅', kind: 'primary', href: LOBBY_URL }];
     }
@@ -1080,6 +1114,10 @@
   }
 
   /* ---------------- 棋盘点击：落子 / 提醒 ---------------- */
+  function spectatorDenyText() {
+    return S.guest ? '未登录只能查看房间和观战，登录后才能加入对局和聊天' : '观战者只能观看和聊天，不能落子或提醒';
+  }
+
   function onCellClick(r, c) {
     if (S.ended || S.leaving || S.pageLeaving || S.confirmOpen) return;
     var room = S.room;
@@ -1087,7 +1125,7 @@
     var my = myColor();
 
     if (room.status === 'waiting') {
-      if (!my) showToast('观战者只能观看和聊天，不能落子或提醒');
+      if (!my) showToast(spectatorDenyText());
       else showToast('等待另一位玩家加入后就可以落子啦');
       return;
     }
@@ -1095,7 +1133,7 @@
       if (!S.resultOpen) showToast('本局已结束，点击「查看结果」可以和对手再来一局');
       return;
     }
-    if (!my) { showToast('观战者只能观看和聊天，不能落子或提醒'); return; }
+    if (!my) { showToast(spectatorDenyText()); return; }
     if (!S.wsOpen || !S.ws || S.ws.readyState !== 1) { showToast('连接已断开，正在重连，请稍候'); return; }
 
     var idx = r * SIZE + c;
@@ -1219,7 +1257,7 @@
       return;
     }
 
-    // 获取当前登录用户（仅用于高亮“我的消息”）；失败不阻塞连接，握手失败时会再校验登录
+    // 获取当前登录用户（仅用于高亮“我的消息”和聊天权限展示）；未登录不跳转，继续以游客身份查看/观战
     fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
       .then(function (r) {
         return r.json().catch(function () { return null; }).then(function (data) { return { status: r.status, ok: r.ok, data: data }; });
@@ -1227,10 +1265,12 @@
       .then(function (res) {
         if (S.pageLeaving) return;
         var user = res.ok && res.data && res.data.ok && res.data.user ? res.data.user : null;
-        if (res.status === 401 || (res.ok && !user)) { redirectToLogin(); return; }
-        if (user) {
+        if (user && !S.guest) {
           S.me = user;
-          if (S.room) renderChat(false);
+          if (S.room) {
+            updateChatAccess();
+            renderChat(false);
+          }
         }
       })
       .catch(function () { /* 离线时忽略 */ });

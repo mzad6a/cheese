@@ -1,5 +1,5 @@
 // 联机游戏 WebSocket 同源入口：GET /api/game/ws?room=房间号（不传 room 就是统一大厅）
-// 先用现有登录 Cookie 鉴权，再把用户公开资料与升级请求转发给 Durable Object。
+// 已登录时把服务端查到的用户公开资料转发给 Durable Object；未登录也允许连接（只能查看大厅、观战，不能创建房间或聊天）。
 // 浏览器只连接本站同源地址，不需要跨域 Cookie，也不需要把 DO 暴露到公网。
 
 import { json, checkOrigin, getSessionUser } from '../../_lib/auth.js';
@@ -38,9 +38,6 @@ export async function onRequest({ request, env }) {
   } catch (e) {
     return json({ ok: false, code: 'SERVER_ERROR', message: '服务器开小差了，请稍后再试' }, 500);
   }
-  if (!user) {
-    return json({ ok: false, code: 'UNAUTHORIZED', message: '请先登录后再使用联机功能' }, 401);
-  }
 
   const url = new URL(request.url);
   const roomId = String(url.searchParams.get('room') || '').trim();
@@ -48,9 +45,14 @@ export async function onRequest({ request, env }) {
     return json({ ok: false, code: 'BAD_ROOM', message: '房间号不正确' }, 400);
   }
 
-  // 用户信息只信服务端从 D1 会话查出来的结果，覆盖掉客户端可能传入的同名参数
+  // 身份只信服务端从 D1 会话查出来的结果：清掉客户端可能传入的 _u / _g，再按登录状态写入
   url.searchParams.delete('_u');
-  url.searchParams.set('_u', JSON.stringify(compactProfile(user)));
+  url.searchParams.delete('_g');
+  if (user) {
+    url.searchParams.set('_u', JSON.stringify(compactProfile(user)));
+  } else {
+    url.searchParams.set('_g', '1');
+  }
 
   let stub;
   if (roomId) {

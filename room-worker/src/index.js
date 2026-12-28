@@ -109,6 +109,11 @@ function profileFromUrl(url) {
   try { return cleanProfile(JSON.parse(raw)); } catch (e) { return null; }
 }
 
+// 未登录访客：由 Pages Function 在确认没有会话后打上 _g=1（并清掉任何客户端传入的 _u）
+function isGuestFromUrl(url) {
+  return url.searchParams.get('_g') === '1';
+}
+
 function randomRoomId() {
   const n = crypto.getRandomValues(new Uint32Array(1))[0];
   return String(100000 + (n % 900000));
@@ -230,7 +235,8 @@ export class WuziqiLobby extends DurableObject {
     }
     const url = new URL(request.url);
     const profile = profileFromUrl(url);
-    if (!profile) return json({ ok: false, code: 'BAD_USER', message: '用户信息无效' }, 400);
+    const guest = !profile && isGuestFromUrl(url);
+    if (!profile && !guest) return json({ ok: false, code: 'BAD_USER', message: '用户信息无效' }, 400);
 
     const now = Date.now();
     if (this.prune(now)) await this.save();
@@ -240,7 +246,8 @@ export class WuziqiLobby extends DurableObject {
     server.serializeAttachment({
       role: 'lobby',
       cid: makeCid(),
-      userId: profile.id,
+      userId: profile ? profile.id : 0,
+      guest,
       profile,
       lastSeen: now
     });
@@ -341,6 +348,10 @@ export class WuziqiLobby extends DurableObject {
   }
 
   async handleCreate(ws, att, now, rawGame) {
+    if (att.guest || !att.profile) {
+      safeSend(ws, { type: 'error', code: 'UNAUTHORIZED', message: '登录后才能创建房间' });
+      return;
+    }
     const game = rawGame === undefined || rawGame === null || rawGame === '' ? DEFAULT_GAME : String(rawGame);
     if (!ONLINE_GAMES.has(game)) {
       safeSend(ws, { type: 'error', code: 'UNSUPPORTED_GAME', message: '暂不支持创建该联机游戏房间' });
@@ -451,7 +462,9 @@ export class WuziqiRoom extends DurableObject {
     }
     const url = new URL(request.url);
     const profile = profileFromUrl(url);
-    if (!profile) return json({ ok: false, code: 'BAD_USER', message: '用户信息无效' }, 400);
+    const guest = !profile && isGuestFromUrl(url);
+    if (!profile && !guest) return json({ ok: false, code: 'BAD_USER', message: '用户信息无效' }, 400);
+    const userId = profile ? profile.id : 0;
     const roomId = String(url.searchParams.get('room') || '').trim();
     if (!ROOM_ID_RE.test(roomId)) return json({ ok: false, code: 'BAD_ROOM', message: '房间号不正确' }, 400);
 
@@ -468,7 +481,7 @@ export class WuziqiRoom extends DurableObject {
       const cid = makeCid();
       this.ctx.acceptWebSocket(server);
       server.serializeAttachment({
-        role: 'room', cid, userId: profile.id, spectator: true, reject: true, profile, lastSeen: now
+        role: 'room', cid, userId, guest, spectator: true, reject: true, profile, lastSeen: now
       });
       this.closedCids.add(cid);
       safeSend(server, { type: 'fatal', code, message });
@@ -480,17 +493,20 @@ export class WuziqiRoom extends DurableObject {
     let createdNow = false;
     if (!this.state) {
       if (!wantCreate) return reject('ROOM_NOT_FOUND', '房间不存在或已解散');
+      // 未登录访客不能创建房间
+      if (guest) return reject('LOGIN_REQUIRED', '登录后才能创建房间');
       this.state = createWaitingState(roomId, profile, now);
       createdNow = true;
-    } else if (wantCreate) {
+    } else if (wantCreate && !guest) {
       // 房主刷新页面时 URL 里可能还带着 create=1，只要房主本人就按重连处理；房主可能执黑或执白
-      if (!this.colorOfUser(profile.id)) {
+      // 游客链接里即使带着 create=1 也只按观战处理
+      if (!this.colorOfUser(userId)) {
         return reject('ROOM_EXISTS', '房间号已被占用，请返回大厅重新创建');
       }
     }
 
     const state = this.state;
-    let color = this.colorOfUser(profile.id);
+    let color = this.colorOfUser(userId);
     let joinedAsWhite = false;
     let reconnected = false;
     let firstSpectator = false;
@@ -509,7 +525,7 @@ export class WuziqiRoom extends DurableObject {
         }
         stateChanged = true;
       }
-    } else if (!createdNow && !color && !wantSpectate && state.status === 'waiting') {
+    } else if (!createdNow && !color && !wantSpectate && !guest && state.status === 'waiting') {
       const joinKey = state.players.black ? 'white' : 'black';
       const otherKey = joinKey === 'black' ? 'white' : 'black';
       const host = state.players[otherKey];
@@ -531,8 +547,10 @@ export class WuziqiRoom extends DurableObject {
         pushSystem(state, `${profile.nickname} 加入房间，对局开始！黑方先手。`, now);
       }
     } else if (!color) {
-      // 观战者
-      if (!this.hasActiveSpectatorSocket(profile.id)) {
+      // 观战者：未登录访客只能观战且不写入系统消息，避免刷屏；登录用户首次进入仍提示“进入观战”
+      if (guest) {
+        firstSpectator = true;
+      } else if (!this.hasActiveSpectatorSocket(userId)) {
         firstSpectator = true;
         pushSystem(state, `${profile.nickname} 进入观战。`, now);
         stateChanged = true;
@@ -545,7 +563,8 @@ export class WuziqiRoom extends DurableObject {
     server.serializeAttachment({
       role: 'room',
       cid,
-      userId: profile.id,
+      userId,
+      guest,
       spectator: isSpectator,
       profile,
       lastSeen: now
@@ -642,7 +661,7 @@ export class WuziqiRoom extends DurableObject {
   hasOtherActiveSocket(userId, excludeCid) {
     for (const s of this.ctx.getWebSockets()) {
       const a = safeDeserialize(s);
-      if (!a || a.role !== 'room' || a.reject) continue;
+      if (!a || a.role !== 'room' || a.reject || a.guest) continue;
       if (a.cid === excludeCid || this.closedCids.has(a.cid)) continue;
       if (a.userId === userId) return true;
     }
@@ -652,7 +671,7 @@ export class WuziqiRoom extends DurableObject {
   hasActiveSpectatorSocket(userId) {
     for (const s of this.ctx.getWebSockets()) {
       const a = safeDeserialize(s);
-      if (!a || a.role !== 'room' || a.reject || !a.spectator) continue;
+      if (!a || a.role !== 'room' || a.reject || a.guest || !a.spectator) continue;
       if (this.closedCids.has(a.cid)) continue;
       if (a.userId === userId) return true;
     }
@@ -665,7 +684,8 @@ export class WuziqiRoom extends DurableObject {
       const a = safeDeserialize(s);
       if (!a || a.role !== 'room' || a.reject || !a.spectator) continue;
       if (this.closedCids.has(a.cid)) continue;
-      ids.add(a.userId);
+      // 每个游客连接单独计数，登录用户按账号去重
+      ids.add(a.guest ? ('g:' + a.cid) : ('u:' + a.userId));
     }
     return ids.size;
   }
@@ -719,7 +739,7 @@ export class WuziqiRoom extends DurableObject {
     for (const ws of this.ctx.getWebSockets()) {
       const a = safeDeserialize(ws);
       if (!a || a.role !== 'room' || a.reject || this.closedCids.has(a.cid)) continue;
-      safeSend(ws, { type: 'state', room: base, you: { role: this.roleForAtt(a) }, serverNow: now });
+      safeSend(ws, { type: 'state', room: base, you: { role: this.roleForAtt(a), guest: !!a.guest }, serverNow: now });
     }
   }
 
@@ -823,7 +843,7 @@ export class WuziqiRoom extends DurableObject {
     const s = this.state;
     if (!s || s.status !== 'playing') return this.sendError(ws, 'GAME_NOT_PLAYING', '对局尚未开始或已经结束');
     const color = this.colorForAtt(att);
-    if (!color) return this.sendError(ws, 'SPECTATOR_CANNOT_REMIND', '观战者只能观看和聊天，不能提醒');
+    if (!color) return this.sendError(ws, 'SPECTATOR_CANNOT_REMIND', '观战者不能落子或提醒');
     if (s.turn === color) return this.sendError(ws, 'IT_IS_YOUR_TURN', '现在是你的回合，请直接落子');
 
     const r = Number(msg.r);
@@ -876,6 +896,8 @@ export class WuziqiRoom extends DurableObject {
   async handleChat(ws, att, msg, now) {
     const s = this.state;
     if (!s) return;
+    // 未登录访客只能查看和观战，不能聊天
+    if (att.guest || !att.userId) return this.sendError(ws, 'CHAT_LOGIN_REQUIRED', '登录后才能聊天');
     const check = sanitizeChatText(msg.text);
     if (!check.ok) return this.sendError(ws, check.code, check.message);
 
@@ -1087,8 +1109,8 @@ export class WuziqiRoom extends DurableObject {
     this.closedCids.add(att.cid);
 
     if (att.spectator) {
-      // 同一观战者还有别的标签页连着，观战人数不变
-      if (this.hasOtherActiveSocket(att.userId, att.cid)) return;
+      // 同一登录观战者还有别的标签页连着，观战人数不变；游客每个连接单独计数
+      if (!att.guest && this.hasOtherActiveSocket(att.userId, att.cid)) return;
       this.broadcastState(now);
       if (isActiveStatus(s.status)) await this.syncLobby();
       return;

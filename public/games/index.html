@@ -228,21 +228,6 @@
   .refresh-btn:active { transform: scale(0.95); }
   .refresh-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 
-  .login-panel {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 18px;
-    margin-bottom: 12px;
-    border-radius: 16px;
-    background: rgba(255,255,255,0.045);
-    border: 1px solid rgba(255,255,255,0.1);
-  }
-  .login-panel h3 { margin: 0 0 6px; font-size: 15px; color: #e2e8f0; }
-  .login-panel p { margin: 0; font-size: 12.5px; line-height: 1.6; color: #94a3b8; }
-  .login-panel .btn { flex-shrink: 0; }
-
   .create-card {
     display: flex;
     align-items: center;
@@ -811,8 +796,6 @@
     .create-card { flex-direction: column; align-items: stretch; gap: 12px; }
     .create-btn { width: 100%; min-height: 42px; }
     .sk-card .sk-btn { width: 100%; height: 42px; }
-    .login-panel { flex-direction: column; align-items: stretch; gap: 12px; }
-    .login-panel .btn { width: 100%; min-height: 42px; }
     .room-card { padding: 13px; }
     .room-bottom { align-items: stretch; }
     .room-actions { margin-left: 0; width: 100%; }
@@ -908,19 +891,11 @@
       </div>
     </div>
 
-    <div id="guestPanel" class="login-panel hidden">
-      <div>
-        <h3>登录后查看和创建联机房间</h3>
-        <p>所有联机功能都需要登录；单机游戏无需登录，可以直接开始。</p>
-      </div>
-      <button id="loginBtn" class="btn primary" type="button">去登录</button>
-    </div>
-
     <div id="onlineContent" class="hidden">
       <section class="create-card" aria-label="创建联机房间">
         <div class="create-text">
           <h2>🎯 创建联机房间</h2>
-          <p>点击「创建房间」先选择要玩的游戏，再生成 6 位房间号邀请好友加入。</p>
+          <p id="createDesc">点击「创建房间」先选择要玩的游戏，再生成 6 位房间号邀请好友加入。</p>
         </div>
         <button id="createBtn" class="btn primary create-btn" type="button">＋ 创建房间</button>
       </section>
@@ -968,7 +943,7 @@
       <div id="emptyState" class="empty-state hidden">
         <div class="empty-icon">🪵</div>
         <div class="empty-title">还没有联机房间</div>
-        <div class="empty-desc">点击上方「创建房间」，选择想玩的游戏，邀请好友来一局吧！</div>
+        <div id="emptyDesc" class="empty-desc">点击上方「创建房间」，选择想玩的游戏，邀请好友来一局吧！</div>
       </div>
     </div>
   </section>
@@ -1043,6 +1018,10 @@
   for (var gi = 0; gi < ONLINE_GAMES.length; gi++) gameById[ONLINE_GAMES[gi].id] = ONLINE_GAMES[gi];
 
   var LOGIN_URL = '/login?=/games/';
+  var CREATE_DESC_USER = '点击「创建房间」先选择要玩的游戏，再生成 6 位房间号邀请好友加入。';
+  var CREATE_DESC_GUEST = '未登录可以查看房间和观战；登录后即可创建房间，并在房间内聊天。';
+  var EMPTY_DESC_USER = '点击上方「创建房间」，选择想玩的游戏，邀请好友来一局吧！';
+  var EMPTY_DESC_GUEST = '登录后可以创建第一个房间；也可以直接观战好友发来的房间链接。';
 
   var rooms = [];
   var me = null;
@@ -1072,15 +1051,16 @@
   var connStatusEl = $('connStatus');
   var connTextEl = $('connText');
   var onlineSkeletonEl = $('onlineSkeleton');
-  var guestPanelEl = $('guestPanel');
   var onlineContentEl = $('onlineContent');
   var roomsSkeletonEl = $('roomsSkeleton');
   var roomCountEl = $('roomCount');
   var roomsSummaryEl = $('roomsSummary');
   var roomsListEl = $('roomsList');
   var emptyStateEl = $('emptyState');
+  var emptyDescEl = $('emptyDesc');
   var gameFiltersEl = $('gameFilters');
   var createBtn = $('createBtn');
+  var createDescEl = $('createDesc');
   var createErrorEl = $('createError');
   var pickerOverlayEl = $('gamePickerOverlay');
   var gameOptionsEl = $('gameOptions');
@@ -1180,26 +1160,29 @@
     connStatusEl.title = state === 'offline' ? '连接已断开，正在重连' : '';
   }
 
-  function hideConn() {
-    connStatusEl.classList.add('hidden');
-    connStatusEl.classList.remove('online', 'connecting', 'offline');
-    connStatusEl.title = '';
-  }
-
   function setLoggedIn(user) {
+    var switching = authState !== 'user';
     me = user;
     authState = 'user';
     lobbyLoaded = false;
+    if (switching) {
+      // 从游客/加载态切到登录态时，换成带登录 Cookie 的新连接
+      closeSocket();
+      reconnectAttempt = 0;
+    }
     onlineSkeletonEl.classList.add('hidden');
     renderAccountUser();
-    guestPanelEl.classList.add('hidden');
     onlineContentEl.classList.remove('hidden');
+    createBtn.textContent = '＋ 创建房间';
+    createDescEl.textContent = CREATE_DESC_USER;
+    emptyDescEl.textContent = EMPTY_DESC_USER;
     hideCreateError();
     renderFilters();
     renderRooms();
     connect();
   }
 
+  // 未登录：仍然可以查看大厅房间列表和进入观战，只是不能创建房间和聊天
   function setGuest() {
     authState = 'guest';
     me = null;
@@ -1210,21 +1193,25 @@
     setCreateBusy(false);
     closeGamePicker(true);
     closeSocket();
-    hideConn();
+    reconnectAttempt = 0;
     onlineSkeletonEl.classList.add('hidden');
     renderAccountGuest();
-    guestPanelEl.classList.remove('hidden');
-    onlineContentEl.classList.add('hidden');
+    onlineContentEl.classList.remove('hidden');
+    createBtn.textContent = '登录后创建房间';
+    createDescEl.textContent = CREATE_DESC_GUEST;
+    emptyDescEl.textContent = EMPTY_DESC_GUEST;
     roomCountEl.classList.add('hidden');
     roomCountEl.textContent = '0';
-    roomsSummaryEl.textContent = '登录后查看';
     gameFiltersEl.classList.add('hidden');
     gameFiltersEl.innerHTML = '';
     roomsListEl.innerHTML = '';
-    roomsSkeletonEl.classList.add('hidden');
+    roomsListEl.classList.add('hidden');
     emptyStateEl.classList.add('hidden');
     lastRoomsSig = '';
     hideCreateError();
+    renderFilters();
+    renderRooms();
+    connect();
   }
 
   /* ---------------- 房间列表渲染 ---------------- */
@@ -1271,11 +1258,18 @@
     var game = gameOf(room);
     var id = encodeURIComponent(String(room.id || ''));
     var base = game.roomPath + '?id=' + id;
-    var myId = me ? Number(me.id) : 0;
+    var actions = [];
+
+    // 未登录只能查看房间和观战，不能加入对局
+    if (authState !== 'user' || !me) {
+      actions.push({ label: room.status === 'finished' ? '观战结算' : '观战', href: base + '&spectate=1', kind: 'primary' });
+      return actions;
+    }
+
+    var myId = Number(me.id) || 0;
     var isHost = !!(room.black && Number(room.black.id) === myId);
     var isWhite = !!(room.white && Number(room.white.id) === myId);
     var isPlayer = isHost || isWhite;
-    var actions = [];
 
     if (room.status === 'waiting') {
       var host = room.black || room.white;
@@ -1399,7 +1393,7 @@
   }
 
   function renderRooms() {
-    if (authState !== 'user') return;
+    if (authState === 'loading') return;
     if (!lobbyLoaded) {
       // 登录成功但还没收到大厅列表：先用和房间卡片一致的占位撑住高度
       roomCountEl.classList.add('hidden');
@@ -1613,8 +1607,12 @@
     }
   }
 
+  function canConnect() {
+    return authState === 'user' || authState === 'guest';
+  }
+
   function scheduleReconnect(delay) {
-    if (pageLeaving || authState !== 'user') return;
+    if (pageLeaving || !canConnect()) return;
     clearTimeout(reconnectTimer);
     var d = typeof delay === 'number' ? delay : Math.min(1000 * Math.pow(2, reconnectAttempt), 5000);
     reconnectAttempt++;
@@ -1622,7 +1620,7 @@
   }
 
   function connect() {
-    if (pageLeaving || authState !== 'user') return;
+    if (pageLeaving || !canConnect()) return;
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
@@ -1676,7 +1674,14 @@
     fetchMe().then(function (user) {
       authChecking = false;
       if (pageLeaving) return;
-      if (!user) { setGuest(); return; }
+      if (!user) {
+        if (authState === 'user') { setGuest(); return; }
+        // 已经是游客态：按退避时间重连，避免服务器暂时不可用时立刻死循环
+        if (authState === 'guest') { scheduleReconnect(800); return; }
+        setGuest();
+        return;
+      }
+      if (authState !== 'user') { setLoggedIn(user); return; }
       if (!me) { me = user; renderAccountUser(); }
       scheduleReconnect(800);
     });
@@ -1724,11 +1729,13 @@
   /* ---------------- 刷新 / 前后台切换 / 网络恢复 ---------------- */
 
   $('refreshBtn').addEventListener('click', function () {
-    if (authState === 'user') {
+    if (canConnect()) {
       closeSocket();
       reconnectAttempt = 0;
       lastRoomsSig = '';
+      lobbyLoaded = false;
       hideCreateError();
+      renderRooms();
       connect();
       return;
     }
@@ -1738,12 +1745,8 @@
     });
   });
 
-  $('loginBtn').addEventListener('click', function () {
-    window.location.href = LOGIN_URL;
-  });
-
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState !== 'visible' || pageLeaving || authState !== 'user') return;
+    if (document.visibilityState !== 'visible' || pageLeaving || !canConnect()) return;
     if (!ws || ws.readyState > 1) {
       reconnectAttempt = 0;
       connect();
@@ -1753,7 +1756,7 @@
   });
 
   window.addEventListener('online', function () {
-    if (pageLeaving || authState !== 'user') return;
+    if (pageLeaving || !canConnect()) return;
     if (!ws || ws.readyState > 1) {
       reconnectAttempt = 0;
       connect();

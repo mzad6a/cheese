@@ -114,6 +114,13 @@
         </div>
         <div id="chatList" class="chat-list" aria-live="polite"></div>
         <div id="chatError" class="chat-error hidden" role="alert"></div>
+        <div id="chatLogin" class="chat-login hidden">
+          <div class="chat-login-text">
+            <b>登录后才能聊天</b>
+            <span>未登录时只能查看房间和观战</span>
+          </div>
+          <a id="chatLoginBtn" class="btn primary chat-login-btn" href="/login?=/games/">去登录</a>
+        </div>
         <form id="chatForm" class="chat-form" autocomplete="off">
           <div class="chat-input-row">
             <textarea id="chatInput" class="chat-input" rows="1" placeholder="说点什么…（Enter 发送）" enterkeyhint="send" aria-label="聊天内容"></textarea>

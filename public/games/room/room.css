@@ -767,6 +767,19 @@ body {
   border-top: 1px solid rgba(255,255,255,0.07);
   background: rgba(2,6,23,0.25);
 }
+.chat-login {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-top: 1px solid rgba(255,255,255,0.07);
+  background: rgba(2,6,23,0.25);
+}
+.chat-login-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.5; color: #94a3b8; }
+.chat-login-text b { font-size: 13px; color: #e2e8f0; }
+.chat-login-btn { flex-shrink: 0; min-height: 36px; padding: 6px 14px; font-size: 13px; }
 .chat-input-row { display: flex; align-items: flex-end; gap: 8px; }
 .chat-input {
   flex: 1;
