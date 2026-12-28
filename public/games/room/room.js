@@ -18,7 +18,7 @@
   var roomId = String(params.get('id') || '').trim();
   var wantCreate = params.get('create') === '1';
   var wantSpectate = params.get('spectate') === '1';
-  var inviteBase = window.location.origin + '/games/wuziqi-online/room/?id=' + encodeURIComponent(roomId);
+  var inviteBase = window.location.origin + '/games/room/?id=' + encodeURIComponent(roomId);
 
   /* ---------------- 全局状态 ---------------- */
   var S = {
@@ -1031,14 +1031,14 @@
       icon = '⚠️';
       title = '房间号已被占用';
       actions = [
-        { label: '以普通方式进入', kind: 'primary', href: '/games/wuziqi-online/room/?id=' + encodeURIComponent(roomId) },
+        { label: '以普通方式进入', kind: 'primary', href: '/games/room/?id=' + encodeURIComponent(roomId) },
         { label: '返回大厅', kind: 'ghost', href: LOBBY_URL }
       ];
     } else if (code === 'HOST_OFFLINE') {
       icon = '💤';
       title = '房主暂时掉线';
       actions = [
-        { label: '改为观战进入', kind: 'primary', href: '/games/wuziqi-online/room/?id=' + encodeURIComponent(roomId) + '&spectate=1' },
+        { label: '改为观战进入', kind: 'primary', href: '/games/room/?id=' + encodeURIComponent(roomId) + '&spectate=1' },
         { label: '返回大厅', kind: 'ghost', href: LOBBY_URL }
       ];
     } else {

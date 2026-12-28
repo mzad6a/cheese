@@ -3,15 +3,15 @@
 import { getSessionUser } from '../../_lib/auth.js';
 
 const PAGE_PATHS = new Set([
-  '/games/wuziqi-online/room',
-  '/games/wuziqi-online/room/',
-  '/games/wuziqi-online/room/index.html'
+  '/games/room',
+  '/games/room/',
+  '/games/room/index.html'
 ]);
 
 function normalizeTarget(pathname, search) {
   let path = pathname;
-  if (path === '/games/wuziqi-online/room') path = '/games/wuziqi-online/room/';
-  if (path === '/games/wuziqi-online/room/index.html') path = '/games/wuziqi-online/room/';
+  if (path === '/games/room') path = '/games/room/';
+  if (path === '/games/room/index.html') path = '/games/room/';
   return path + search;
 }
 
