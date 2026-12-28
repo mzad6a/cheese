@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
-<title>游戏中心</title>
+<title>游戏大厅</title>
 <style>
   * {
     box-sizing: border-box;
@@ -14,6 +14,7 @@
   html, body { margin: 0; padding: 0; min-height: 100%; }
   body {
     background: radial-gradient(1200px 600px at 50% -10%, #1e3a8a 0%, #0b1220 60%);
+    background-attachment: fixed;
     color: #e2e8f0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     padding: 12px;
@@ -22,140 +23,540 @@
     user-select: none;
     overscroll-behavior: none;
   }
-  .app { max-width: 680px; margin: 0 auto; }
+  .app { max-width: 760px; margin: 0 auto; }
+  .hidden { display: none !important; }
 
-  /* 账号状态 */
-  .account-bar {
-    display: flex;
-    justify-content: flex-end;
-    margin: 6px 0 -16px;
-    min-height: 34px;
-  }
-  .account-chip {
-    display: inline-flex;
+  /* 顶部栏 */
+  .topbar {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) 88px;
     align-items: center;
     gap: 8px;
-    min-height: 34px;
-    padding: 4px 12px;
-    border-radius: 999px;
+    margin: 8px 0 14px;
+  }
+  .topbar h1 {
+    margin: 0;
+    text-align: center;
+    font-size: 20px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .top-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 10px;
     background: rgba(255,255,255,0.06);
     border: 1px solid rgba(255,255,255,0.12);
-    font-size: 13px;
     color: #cbd5e1;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .top-btn:hover { background: rgba(255,255,255,0.12); color: #f1f5f9; }
+  .top-btn:active { transform: scale(0.95); }
+  .top-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+
+  /* 我的账号 + 连接状态 */
+  .me-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 14px;
+    margin-bottom: 14px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.045);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .me-info {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
   }
   .account-link {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    max-width: 280px;
-    color: #cbd5e1;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    color: #e2e8f0;
     text-decoration: none;
-    font-weight: 600;
-    letter-spacing: .5px;
-    transition: color .15s;
   }
-  .account-link:hover { color: #f1f5f9; }
-  .account-avatar {
-    width: 22px;
-    height: 22px;
+  .account-link:hover .me-name { color: #fff; }
+  .account-link:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; border-radius: 999px; }
+  .avatar {
+    width: 42px;
+    height: 42px;
     border-radius: 50%;
     overflow: hidden;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255,255,255,0.12);
-    font-size: 14px;
+    background: rgba(255,255,255,0.1);
+    font-size: 22px;
     line-height: 1;
     flex-shrink: 0;
   }
-  .account-avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-  .account-name {
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .avatar-sm { width: 28px; height: 28px; font-size: 15px; }
+  .me-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #f1f5f9;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* 大厅里的头衔徽章（昵称右侧） */
-  .account-title {
+  .conn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .conn .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+  .conn.online { color: #34d399; background: rgba(52,211,153,0.1); border-color: rgba(52,211,153,0.28); }
+  .conn.online .dot { box-shadow: 0 0 0 0 rgba(52,211,153,0.6); animation: connPulse 2s infinite; }
+  .conn.connecting { color: #fbbf24; background: rgba(251,191,36,0.1); border-color: rgba(251,191,36,0.28); }
+  .conn.connecting .dot { animation: connBlink 1s infinite; }
+  .conn.offline { color: #f87171; background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.3); }
+  .conn.offline .dot { animation: connBlink 0.8s infinite; }
+  @keyframes connPulse {
+    0% { box-shadow: 0 0 0 0 rgba(52,211,153,0.55); }
+    70% { box-shadow: 0 0 0 6px rgba(52,211,153,0); }
+    100% { box-shadow: 0 0 0 6px rgba(52,211,153,0); }
+  }
+  @keyframes connBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+  /* 头衔徽章 */
+  .title-badge {
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 3px;
+    gap: 2px;
     flex-shrink: 0;
-    max-width: 82px;
-    padding: 2px 8px 2px 6px;
+    max-width: 92px;
+    padding: 1px 7px 1px 5px;
     border-radius: 999px;
     overflow: hidden;
     color: #fff8dc;
     background: linear-gradient(120deg, #f59e0b 0%, #ef4444 32%, #a855f7 66%, #3b82f6 100%);
     background-size: 240% 240%;
     border: 1px solid rgba(255, 236, 179, 0.8);
-    box-shadow: 0 0 8px rgba(245, 158, 11, 0.55), 0 0 16px rgba(168, 85, 247, 0.35);
-    font-size: 10.5px;
+    box-shadow: 0 0 6px rgba(245, 158, 11, 0.5), 0 0 12px rgba(168, 85, 247, 0.3);
+    font-size: 10px;
     font-weight: 800;
-    letter-spacing: .5px;
-    line-height: 1.4;
+    letter-spacing: .4px;
+    line-height: 1.5;
     text-shadow: 0 1px 2px rgba(0,0,0,0.45);
     white-space: nowrap;
     text-overflow: ellipsis;
     animation: titleShine 3s ease-in-out infinite;
   }
-  .account-title::before {
+  .title-badge::before {
     content: '✦';
-    font-size: 9px;
+    font-size: 8px;
     line-height: 1;
     color: #fff3c4;
     flex-shrink: 0;
-  }
-  .account-title::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: -60%;
-    width: 45%;
-    background: linear-gradient(100deg, transparent, rgba(255,255,255,0.6), transparent);
-    transform: skewX(-20deg);
-    animation: titleSweep 2.8s ease-in-out infinite;
-    pointer-events: none;
   }
   @keyframes titleShine {
     0%, 100% { background-position: 0% 50%; }
     50% { background-position: 100% 50%; }
   }
-  @keyframes titleSweep {
-    0% { left: -60%; }
-    55%, 100% { left: 130%; }
+
+  /* 联机游戏 */
+  .online-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 4px 2px 12px;
+  }
+  .online-head h2 {
+    margin: 0;
+    font-size: 16px;
+    letter-spacing: .5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .room-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #bfdbfe;
+    background: rgba(37,99,235,0.28);
+    border: 1px solid rgba(96,165,250,0.35);
+  }
+  .rooms-sub { font-size: 12px; color: #94a3b8; white-space: nowrap; }
+
+  .login-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.045);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .login-panel h3 { margin: 0 0 6px; font-size: 15px; color: #e2e8f0; }
+  .login-panel p { margin: 0; font-size: 12.5px; line-height: 1.6; color: #94a3b8; }
+  .login-panel .btn { flex-shrink: 0; }
+
+  .create-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+    background:
+      radial-gradient(420px 180px at 0% 0%, rgba(96,165,250,0.16), transparent 70%),
+      rgba(255,255,255,0.05);
+    border: 1px solid rgba(96,165,250,0.26);
+    box-shadow: 0 10px 30px rgba(2,6,23,0.35);
+  }
+  .create-text { min-width: 0; }
+  .create-text h2 { margin: 0 0 6px; font-size: 17px; letter-spacing: .5px; }
+  .create-text p { margin: 0; font-size: 12.5px; line-height: 1.65; color: #94a3b8; }
+  .create-btn { flex-shrink: 0; }
+  .form-error {
+    margin: 0 0 12px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #fecaca;
+    text-align: left;
+    background: rgba(239,68,68,0.12);
+    border: 1px solid rgba(248,113,113,0.3);
   }
 
-  .header { text-align: center; margin: 28px 0 30px; }
-  .header h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: 2px; }
-  .header p { margin: 0; color: #94a3b8; font-size: 14px; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 38px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform .1s, box-shadow .2s, background .15s, opacity .15s;
+  }
+  .btn.primary {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(37,99,235,0.35);
+  }
+  .btn.primary:hover { box-shadow: 0 6px 18px rgba(37,99,235,0.5); }
+  .btn.primary:active { transform: scale(0.97); }
+  .btn.primary:disabled { opacity: 0.6; cursor: default; box-shadow: none; transform: none; }
+  .btn.ghost {
+    background: rgba(255,255,255,0.06);
+    border-color: rgba(255,255,255,0.14);
+    color: #cbd5e1;
+  }
+  .btn.ghost:hover { background: rgba(255,255,255,0.12); color: #f1f5f9; }
+  .btn.ghost:active { transform: scale(0.97); }
+  .btn:focus-visible, .copy-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 
+  .game-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 12px;
+  }
+  .filter-btn {
+    min-height: 32px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.05);
+    color: #94a3b8;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .filter-btn:hover { background: rgba(255,255,255,0.1); color: #f1f5f9; }
+  .filter-btn.active {
+    color: #dbeafe;
+    background: rgba(37,99,235,0.24);
+    border-color: rgba(96,165,250,0.45);
+  }
+  .filter-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+
+  /* 房间列表 */
+  .rooms-list { display: flex; flex-direction: column; gap: 12px; }
+
+  .room-card {
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.09);
+    box-shadow: 0 8px 22px rgba(2,6,23,0.25);
+    animation: cardIn .22s ease-out;
+  }
+  .room-card.status-playing { border-color: rgba(52,211,153,0.2); }
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .room-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .room-id-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .game-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #bfdbfe;
+    background: rgba(37,99,235,0.18);
+    border: 1px solid rgba(96,165,250,0.34);
+    white-space: nowrap;
+  }
+  .room-label { font-size: 12px; color: #64748b; letter-spacing: .5px; }
+  .room-id {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #f8fafc;
+  }
+  .copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 28px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06);
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, color .15s, transform .1s;
+  }
+  .copy-btn:hover { background: rgba(255,255,255,0.13); color: #f1f5f9; }
+  .copy-btn:active { transform: scale(0.95); }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .status-pill .pill-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .status-pill.waiting { color: #fbbf24; background: rgba(251,191,36,0.1); border-color: rgba(251,191,36,0.28); }
+  .status-pill.waiting .pill-dot { animation: connBlink 1.4s infinite; }
+  .status-pill.playing { color: #34d399; background: rgba(52,211,153,0.1); border-color: rgba(52,211,153,0.28); }
+  .status-pill.playing .pill-dot { animation: connPulse 2s infinite; }
+  .status-pill.finished { color: #c4b5fd; background: rgba(139,92,246,0.1); border-color: rgba(167,139,250,0.28); }
+
+  .players {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(2,6,23,0.32);
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .vs {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #475569;
+    padding: 0 2px;
+  }
+  .player { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .avatar-wrap { position: relative; flex-shrink: 0; display: inline-flex; }
+  .player.black .avatar { border: 2px solid #64748b; }
+  .player.white .avatar { border: 2px solid #cbd5e1; }
+  .side-chip {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    border: 1px solid rgba(255,255,255,0.25);
+  }
+  .side-chip.black { background: #0f172a; color: #e2e8f0; border-color: #64748b; }
+  .side-chip.white { background: #f1f5f9; color: #0f172a; border-color: #ffffff; }
+  .player-meta { min-width: 0; flex: 1; }
+  .player-name-line {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  .player-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #f1f5f9;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .player-name.muted { color: #64748b; font-weight: 500; }
+  .player-sub {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: #94a3b8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .player-sub.warn { color: #fbbf24; }
+  .player.vacant .avatar {
+    border: 2px dashed rgba(255,255,255,0.22);
+    background: transparent;
+    color: #64748b;
+    font-size: 18px;
+  }
+  .player.vacant .side-chip { opacity: 0.55; }
+  .player.offline .avatar { filter: grayscale(0.7); opacity: 0.65; }
+
+  .room-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+  .room-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+  .meta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    color: #94a3b8;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.07);
+    white-space: nowrap;
+  }
+  .meta-chip.round { color: #bfdbfe; background: rgba(37,99,235,0.16); border-color: rgba(96,165,250,0.3); }
+  .room-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .room-actions .btn { min-height: 36px; padding: 7px 16px; font-size: 13.5px; }
+
+  /* 空状态 */
+  .empty-state {
+    padding: 38px 20px;
+    text-align: center;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.035);
+    border: 1px dashed rgba(255,255,255,0.14);
+  }
+  .empty-icon { font-size: 42px; line-height: 1; margin-bottom: 12px; opacity: 0.9; }
+  .empty-title { font-size: 16px; font-weight: 600; color: #e2e8f0; margin-bottom: 6px; }
+  .empty-desc { font-size: 13px; color: #94a3b8; line-height: 1.6; }
+
+  /* 单机游戏 */
+  .offline-section { margin-top: 28px; }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 2px 12px;
+  }
+  .section-head h2 { margin: 0; font-size: 16px; letter-spacing: .5px; }
+  .section-sub { font-size: 12px; color: #94a3b8; white-space: nowrap; }
   .grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 14px;
   }
-
   .card {
     position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 26px 16px;
+    padding: 24px 16px;
     border-radius: 16px;
     background: rgba(255,255,255,0.05);
     border: 1px solid rgba(255,255,255,0.08);
     text-decoration: none;
     color: inherit;
-    min-height: 140px;
+    min-height: 132px;
     transition: transform .15s, box-shadow .2s, background .15s, border-color .15s;
   }
   .card.available:hover {
@@ -167,32 +568,25 @@
   .card.available:active { transform: scale(0.96); }
   .card.available:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
   .card.disabled { opacity: 0.42; cursor: not-allowed; }
-
-  .card .icon { font-size: 42px; margin-bottom: 10px; line-height: 1; }
+  .card .icon { font-size: 40px; margin-bottom: 10px; line-height: 1; }
   .card .name { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
   .card .desc { font-size: 12px; color: #64748b; }
   .card.available .desc { color: #94a3b8; }
-  .card .corner-tag {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    padding: 2px 7px;
-    border-radius: 999px;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .5px;
-    color: #bfdbfe;
-    background: rgba(37, 99, 235, 0.22);
-    border: 1px solid rgba(96, 165, 250, 0.4);
-    line-height: 1.5;
-    pointer-events: none;
-  }
-  .card.online {
-    background: linear-gradient(160deg, rgba(37,99,235,0.16) 0%, rgba(255,255,255,0.04) 62%);
-    border-color: rgba(96,165,250,0.26);
-  }
 
-  /* 登录提示弹窗（复刻扫雷弹窗风格） */
+  .foot-tips {
+    margin-top: 24px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    font-size: 12px;
+    line-height: 1.8;
+    color: #64748b;
+  }
+  .foot-tips div { display: flex; gap: 6px; }
+  .foot-tips b { color: #94a3b8; font-weight: 600; flex-shrink: 0; }
+
+  /* 弹窗 */
   .overlay {
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 0;
@@ -229,9 +623,10 @@
     animation: titlePop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.08s both;
   }
   .panel p {
-    margin: 0 0 20px;
+    margin: 0 0 18px;
     color: #94a3b8;
     font-size: 14px;
+    line-height: 1.55;
     animation: fadeUp 0.4s ease-out 0.14s both;
   }
   .panel button {
@@ -244,7 +639,7 @@
     font-family: inherit;
     cursor: pointer;
     animation: fadeUp 0.4s ease-out 0.2s both;
-    transition: transform .1s, box-shadow .2s, background .15s;
+    transition: transform .1s, box-shadow .2s, background .15s, opacity .15s;
   }
   .panel button.primary {
     background: linear-gradient(135deg, #2563eb, #1d4ed8);
@@ -261,7 +656,69 @@
   }
   .panel button.ghost:hover { background: rgba(255,255,255,0.13); color: #f1f5f9; }
   .panel button.ghost:active { transform: scale(0.97); }
+  .panel button:disabled { opacity: 0.55; cursor: default; box-shadow: none; transform: none; }
   .panel button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+
+  .picker-panel { max-width: 360px; text-align: left; }
+  .picker-panel h2, .picker-panel > p { text-align: center; }
+  .picker-panel .form-error { margin: 0 0 12px; }
+  .picker-note {
+    margin-top: 12px;
+    text-align: center;
+    font-size: 11.5px;
+    color: #64748b;
+  }
+  .game-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 4px 0 16px;
+  }
+  .game-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    animation: fadeUp 0.4s ease-out 0.18s both;
+    transition: background .15s, border-color .15s, box-shadow .15s, opacity .15s;
+  }
+  .game-option:hover { background: rgba(255,255,255,0.09); border-color: rgba(96,165,250,0.4); }
+  .game-option.selected {
+    background: rgba(37,99,235,0.2);
+    border-color: rgba(96,165,250,0.75);
+    box-shadow: 0 0 0 2px rgba(96,165,250,0.16);
+  }
+  .game-option:disabled { cursor: default; opacity: 0.6; }
+  .game-option .go-icon { font-size: 26px; line-height: 1; flex-shrink: 0; }
+  .game-option .go-body { min-width: 0; flex: 1; }
+  .game-option .go-name { display: block; font-size: 15px; font-weight: 600; color: #f1f5f9; }
+  .game-option .go-desc { display: block; margin-top: 2px; font-size: 12px; line-height: 1.45; color: #94a3b8; }
+  .game-option .go-check {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.2);
+    color: transparent;
+    font-size: 12px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .game-option.selected .go-check {
+    color: #fff;
+    background: #2563eb;
+    border-color: #60a5fa;
+  }
 
   @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes overlayOut { from { opacity: 1; } to { opacity: 0; } }
@@ -284,224 +741,880 @@
     to   { opacity: 1; transform: translateY(0); }
   }
 
+  /* 轻提示 */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translate(-50%, 16px);
+    max-width: calc(100vw - 40px);
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: rgba(15,23,42,0.96);
+    border: 1px solid rgba(96,165,250,0.35);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    color: #e2e8f0;
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+    z-index: 300;
+    word-break: break-word;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
   @media (prefers-reduced-motion: reduce) {
-    .account-title, .account-title::after,
-    .overlay, .panel, .panel h2, .panel p, .panel button { animation: none; }
+    .room-card, .conn .dot, .status-pill .pill-dot, .title-badge,
+    .overlay, .panel, .panel h2, .panel p, .panel button,
+    .game-option { animation: none; }
     .overlay.closing { opacity: 0; }
     .overlay.closing .panel { opacity: 0; }
   }
-  @media (max-width: 360px) {
+  @media (max-width: 520px) {
+    .create-card { flex-direction: column; align-items: stretch; gap: 12px; }
+    .create-btn { width: 100%; min-height: 42px; }
+    .login-panel { flex-direction: column; align-items: stretch; gap: 12px; }
+    .login-panel .btn { width: 100%; min-height: 42px; }
+    .room-card { padding: 13px; }
+    .room-bottom { align-items: stretch; }
+    .room-actions { margin-left: 0; width: 100%; }
+    .room-actions .btn { flex: 1; }
+  }
+  @media (max-width: 380px) {
+    .topbar { grid-template-columns: 74px minmax(0, 1fr) 74px; }
+    .topbar h1 { font-size: 17px; }
+    .top-btn { font-size: 12px; }
+    .players { padding: 10px 8px; gap: 4px; }
+    .avatar { width: 36px; height: 36px; font-size: 19px; }
+    .avatar-sm { width: 26px; height: 26px; font-size: 14px; }
+    .player { gap: 7px; }
+    .player-name { font-size: 13px; }
+    .vs { font-size: 10px; }
     .grid { grid-template-columns: 1fr; }
   }
 </style>
 </head>
 <body>
 <div class="app">
-  <div class="account-bar">
-    <div id="accountArea" class="account-chip">
-      <a href="/login?=/games/" class="account-link">👤 登录</a>
+  <div class="topbar">
+    <a href="/" class="top-btn">← 首页</a>
+    <h1>🎮 游戏大厅</h1>
+    <button id="refreshBtn" class="top-btn" type="button" title="重新连接并刷新房间列表">⟳ 刷新</button>
+  </div>
+
+  <div class="me-bar">
+    <div class="me-info">
+      <a id="accountLink" class="account-link" href="/login?=/games/" title="去登录">
+        <span class="avatar avatar-sm" id="meAvatar">👤</span>
+        <span class="me-name" id="meName">加载中…</span>
+        <span class="title-badge hidden" id="meTitle"></span>
+      </a>
+    </div>
+    <div class="conn connecting hidden" id="connStatus" role="status" aria-live="polite">
+      <span class="dot"></span><span id="connText">连接中…</span>
     </div>
   </div>
 
-  <div class="header">
-    <h1>🎮 游戏中心</h1>
-    <p>随便挑一个玩吧</p>
-  </div>
-
-  <div class="grid">
-    <a href="/games/saolei/" class="card available">
-      <div class="icon">💣</div>
-      <div class="name">扫雷</div>
-      <div class="desc">经典益智</div>
-    </a>
-
-    <a href="/games/wuziqi/" class="card available">
-      <div class="icon">⚫</div>
-      <div class="name">单机五子棋</div>
-      <div class="desc">人机对战</div>
-    </a>
-
-    <a href="/games/wuziqi-online/" class="card available online" id="onlineCard">
-      <span class="corner-tag">联机</span>
-      <div class="icon">🌐</div>
-      <div class="name">联机五子棋</div>
-      <div class="desc">实时对战 · 观战 · 聊天</div>
-    </a>
-
-    <div class="card disabled">
-      <div class="icon">🔢</div>
-      <div class="name">2048</div>
-      <div class="desc">即将上线</div>
+  <!-- 联机游戏：统一大厅上方 -->
+  <section id="onlineSection" aria-labelledby="onlineTitle">
+    <div class="online-head">
+      <h2 id="onlineTitle">🌐 联机游戏 <span class="room-count hidden" id="roomCount">0</span></h2>
+      <div class="rooms-sub" id="roomsSummary">加载中…</div>
     </div>
 
-    <div class="card disabled">
-      <div class="icon">🐍</div>
-      <div class="name">贪吃蛇</div>
-      <div class="desc">即将上线</div>
+    <div id="guestPanel" class="login-panel hidden">
+      <div>
+        <h3>登录后查看和创建联机房间</h3>
+        <p>所有联机功能都需要登录；单机游戏无需登录，可以直接开始。</p>
+      </div>
+      <button id="loginBtn" class="btn primary" type="button">去登录</button>
     </div>
+
+    <div id="onlineContent" class="hidden">
+      <section class="create-card" aria-label="创建联机房间">
+        <div class="create-text">
+          <h2>🎯 创建联机房间</h2>
+          <p>点击「创建房间」先选择要玩的游戏，再生成 6 位房间号邀请好友加入。</p>
+        </div>
+        <button id="createBtn" class="btn primary create-btn" type="button">＋ 创建房间</button>
+      </section>
+      <div id="createError" class="form-error hidden" role="alert"></div>
+
+      <div id="gameFilters" class="game-filters hidden" role="tablist" aria-label="按游戏筛选房间"></div>
+
+      <div id="roomsList" class="rooms-list"></div>
+      <div id="emptyState" class="empty-state hidden">
+        <div class="empty-icon">🪵</div>
+        <div class="empty-title">还没有联机房间</div>
+        <div class="empty-desc">点击上方「创建房间」，选择想玩的游戏，邀请好友来一局吧！</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 单机游戏：放在下方 -->
+  <section class="offline-section" aria-labelledby="offlineTitle">
+    <div class="section-head">
+      <h2 id="offlineTitle">🎮 单机游戏</h2>
+      <span class="section-sub">无需登录，随时开玩</span>
+    </div>
+    <div class="grid">
+      <a href="/games/saolei/" class="card available">
+        <div class="icon">💣</div>
+        <div class="name">扫雷</div>
+        <div class="desc">经典益智</div>
+      </a>
+
+      <a href="/games/wuziqi/" class="card available">
+        <div class="icon">⚫</div>
+        <div class="name">单机五子棋</div>
+        <div class="desc">人机对战</div>
+      </a>
+
+      <div class="card disabled">
+        <div class="icon">🔢</div>
+        <div class="name">2048</div>
+        <div class="desc">即将上线</div>
+      </div>
+
+      <div class="card disabled">
+        <div class="icon">🐍</div>
+        <div class="name">贪吃蛇</div>
+        <div class="desc">即将上线</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot-tips">
+    <div><b>联机五子棋</b><span>15×15 棋盘，黑方先手，横 / 竖 / 斜连成 5 颗及以上获胜，无禁手。</span></div>
+    <div><b>创建房间</b><span>选择游戏后生成 6 位房间号，并随机决定房主执黑或执白；好友加入后执另一方立即开局。</span></div>
+  </footer>
+</div>
+
+<!-- 选择联机游戏弹窗 -->
+<div id="gamePickerOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pickerTitle" aria-describedby="pickerDesc">
+  <div class="panel picker-panel">
+    <h2 id="pickerTitle">选择要玩的游戏</h2>
+    <p id="pickerDesc">选择联机游戏后创建房间，邀请好友加入</p>
+    <div id="gameOptions" class="game-options" role="radiogroup" aria-label="联机游戏"></div>
+    <div id="pickerError" class="form-error hidden" role="alert"></div>
+    <button id="pickerConfirm" class="primary" type="button">创建房间</button>
+    <button id="pickerCancel" class="ghost" type="button">取消</button>
+    <div class="picker-note">更多联机游戏会陆续加入</div>
   </div>
 </div>
 
-<!-- 未登录提示弹窗 -->
-<div id="loginOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle" aria-describedby="loginText">
-  <div class="panel">
-    <h2 id="loginTitle">🔒 需要登录</h2>
-    <p id="loginText">登录后才能进入联机五子棋大厅</p>
-    <button id="goLoginBtn" class="primary" type="button">去登录</button>
-    <button id="cancelLoginBtn" class="ghost" type="button">取消</button>
-  </div>
-</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<script src="/games/shared.js"></script>
 <script>
 (function () {
   'use strict';
 
-  var area = document.getElementById('accountArea');
-  var onlineCard = document.getElementById('onlineCard');
-  var overlayEl = document.getElementById('loginOverlay');
-  var goLoginBtn = document.getElementById('goLoginBtn');
-  var cancelLoginBtn = document.getElementById('cancelLoginBtn');
-  var LOGIN_URL = '/login?=/games/wuziqi-online/';
-  var ONLINE_URL = '/games/wuziqi-online/';
+  var WZQ = window.WZQ;
+  var DEFAULT_GAME_ID = 'wuziqi-online';
+  // 以后新增联机游戏：在这里登记一项，并接入对应房间页 / 房间服务端
+  var ONLINE_GAMES = [
+    {
+      id: 'wuziqi-online',
+      name: '联机五子棋',
+      icon: '🌐',
+      desc: '实时对战 · 观战 · 聊天 · 随机执黑/白',
+      roomPath: '/games/wuziqi-online/room/'
+    }
+  ];
+  var gameById = {};
+  for (var gi = 0; gi < ONLINE_GAMES.length; gi++) gameById[ONLINE_GAMES[gi].id] = ONLINE_GAMES[gi];
 
+  var LOGIN_URL = '/login?=/games/';
+
+  var rooms = [];
+  var me = null;
   var authState = 'loading'; // loading | user | guest
-  var closingTimer = null;
+  var ws = null;
+  var pingTimer = null;
+  var reconnectTimer = null;
+  var reconnectAttempt = 0;
+  var createTimer = null;
+  var createBusy = false;
+  var pickerOpen = false;
+  var selectedGameId = '';
+  var authChecking = false;
+  var pageLeaving = false;
+  var toastTimer = null;
+  var lastRoomsSig = '';
+  var filterGame = 'all';
+
+  function $(id) { return document.getElementById(id); }
+
+  var accountLinkEl = $('accountLink');
+  var meAvatarEl = $('meAvatar');
+  var meNameEl = $('meName');
+  var meTitleEl = $('meTitle');
+  var connStatusEl = $('connStatus');
+  var connTextEl = $('connText');
+  var guestPanelEl = $('guestPanel');
+  var onlineContentEl = $('onlineContent');
+  var roomCountEl = $('roomCount');
+  var roomsSummaryEl = $('roomsSummary');
+  var roomsListEl = $('roomsList');
+  var emptyStateEl = $('emptyState');
+  var gameFiltersEl = $('gameFilters');
+  var createBtn = $('createBtn');
+  var createErrorEl = $('createError');
+  var pickerOverlayEl = $('gamePickerOverlay');
+  var gameOptionsEl = $('gameOptions');
+  var pickerConfirmEl = $('pickerConfirm');
+  var pickerCancelEl = $('pickerCancel');
+  var pickerErrorEl = $('pickerError');
+
+  /* ---------------- 提示 ---------------- */
+
+  function showToast(text) {
+    var el = $('toast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  function showCreateError(text) {
+    createErrorEl.textContent = text;
+    createErrorEl.classList.remove('hidden');
+  }
+
+  function hideCreateError() {
+    createErrorEl.classList.add('hidden');
+    createErrorEl.textContent = '';
+  }
+
+  function showPickerError(text) {
+    pickerErrorEl.textContent = text;
+    pickerErrorEl.classList.remove('hidden');
+  }
+
+  function hidePickerError() {
+    pickerErrorEl.classList.add('hidden');
+    pickerErrorEl.textContent = '';
+  }
+
+  function showCreateFailure(text) {
+    if (pickerOpen) showPickerError(text);
+    else showCreateError(text);
+  }
+
+  function setCreateBusy(busy) {
+    createBusy = !!busy;
+    createBtn.disabled = createBusy;
+    createBtn.textContent = createBusy ? '正在创建…' : '＋ 创建房间';
+    var options = gameOptionsEl.querySelectorAll('.game-option');
+    for (var i = 0; i < options.length; i++) options[i].disabled = createBusy;
+    pickerCancelEl.disabled = createBusy;
+    pickerConfirmEl.disabled = createBusy || !selectedGameId;
+    pickerConfirmEl.textContent = createBusy ? '正在创建…' : '创建房间';
+  }
+
+  /* ---------------- 我的资料 / 连接状态 ---------------- */
 
   function fetchMe() {
     return fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
       .then(function (r) { return r.json().catch(function () { return null; }); })
-      .then(function (data) {
-        if (data && data.ok && data.user) {
-          authState = 'user';
-          return data.user;
-        }
-        authState = 'guest';
-        return null;
-      })
-      .catch(function () {
-        authState = 'guest';
-        return null;
-      });
+      .then(function (data) { return data && data.ok && data.user ? data.user : null; })
+      .catch(function () { return null; });
   }
 
-  /* ---------------- 弹窗 ---------------- */
-
-  function openLoginModal() {
-    if (!overlayEl) return;
-    clearTimeout(closingTimer);
-    overlayEl.classList.remove('closing');
-    overlayEl.classList.remove('hidden');
-    try { goLoginBtn.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  function renderAccountGuest() {
+    accountLinkEl.href = LOGIN_URL;
+    accountLinkEl.title = '去登录';
+    meAvatarEl.textContent = '👤';
+    meNameEl.textContent = '登录';
+    meTitleEl.classList.add('hidden');
+    meTitleEl.textContent = '';
   }
 
-  function closeLoginModal(restoreFocus) {
-    if (!overlayEl || overlayEl.classList.contains('hidden')) return;
-    if (overlayEl.classList.contains('closing')) return;
-    overlayEl.classList.add('closing');
-    clearTimeout(closingTimer);
-    closingTimer = setTimeout(function () {
-      overlayEl.classList.add('hidden');
-      overlayEl.classList.remove('closing');
-      if (restoreFocus && onlineCard) {
-        try { onlineCard.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
-      }
-    }, 180);
-  }
-
-  if (overlayEl) {
-    // 点击遮罩空白处关闭
-    overlayEl.addEventListener('click', function (ev) {
-      if (ev.target === overlayEl) closeLoginModal(true);
+  function renderAccountUser() {
+    if (!me) return;
+    accountLinkEl.href = '/user/';
+    accountLinkEl.title = '账号设置';
+    WZQ.renderAvatar(meAvatarEl, {
+      id: me.id,
+      avatar: me.avatar || '',
+      hasImg: String(me.avatar || '').indexOf('data:image/') === 0
     });
-    document.addEventListener('keydown', function (ev) {
-      if ((ev.key === 'Escape' || ev.key === 'Esc') && !overlayEl.classList.contains('hidden')) {
-        closeLoginModal(true);
-      }
-    });
-    if (cancelLoginBtn) {
-      cancelLoginBtn.addEventListener('click', function () { closeLoginModal(true); });
-    }
-    if (goLoginBtn) {
-      goLoginBtn.addEventListener('click', function () {
-        window.location.href = LOGIN_URL;
-      });
-    }
-  }
-
-  /* ---------------- 账号状态 ---------------- */
-
-  function renderLogin() {
-    if (!area) return;
-    area.innerHTML = '';
-    var link = document.createElement('a');
-    link.href = '/login?=/games/';
-    link.className = 'account-link';
-    link.textContent = '👤 登录';
-    area.appendChild(link);
-  }
-
-  function renderUser(user) {
-    if (!area) return;
-    area.innerHTML = '';
-    var link = document.createElement('a');
-    link.href = '/user/';
-    link.className = 'account-link';
-    link.title = '账号设置';
-
-    var avatar = document.createElement('span');
-    avatar.className = 'account-avatar';
-    if (user.avatar && user.avatar.indexOf('data:image/') === 0) {
-      var img = document.createElement('img');
-      img.src = user.avatar;
-      img.alt = '';
-      avatar.appendChild(img);
+    meNameEl.textContent = me.nickname || me.username || '玩家';
+    if (me.title) {
+      meTitleEl.textContent = me.title;
+      meTitleEl.title = '头衔：' + me.title;
+      meTitleEl.classList.remove('hidden');
     } else {
-      avatar.textContent = user.avatar || '👤';
+      meTitleEl.classList.add('hidden');
+      meTitleEl.textContent = '';
     }
-
-    var name = document.createElement('span');
-    name.className = 'account-name';
-    name.textContent = user.nickname || user.username;
-
-    link.appendChild(avatar);
-    link.appendChild(name);
-
-    if (user.title) {
-      var titleBadge = document.createElement('span');
-      titleBadge.className = 'account-title';
-      titleBadge.textContent = user.title;
-      titleBadge.title = '头衔：' + user.title;
-      link.appendChild(titleBadge);
-    }
-
-    area.appendChild(link);
   }
 
-  var mePromise = fetchMe().then(function (user) {
-    if (user) renderUser(user);
-    else renderLogin();
-    return user;
+  function setConn(state) {
+    connStatusEl.classList.remove('hidden', 'online', 'connecting', 'offline');
+    connStatusEl.classList.add(state);
+    connTextEl.textContent = state === 'online' ? '实时更新中' : state === 'connecting' ? '连接中…' : '连接已断开，正在重连…';
+  }
+
+  function hideConn() {
+    connStatusEl.classList.add('hidden');
+    connStatusEl.classList.remove('online', 'connecting', 'offline');
+  }
+
+  function setLoggedIn(user) {
+    me = user;
+    authState = 'user';
+    renderAccountUser();
+    guestPanelEl.classList.add('hidden');
+    onlineContentEl.classList.remove('hidden');
+    roomCountEl.classList.remove('hidden');
+    hideCreateError();
+    renderFilters();
+    renderRooms();
+    connect();
+  }
+
+  function setGuest() {
+    authState = 'guest';
+    me = null;
+    rooms = [];
+    clearTimeout(createTimer);
+    createTimer = null;
+    setCreateBusy(false);
+    pickerOpen = false;
+    pickerOverlayEl.classList.add('hidden');
+    hidePickerError();
+    closeSocket();
+    hideConn();
+    renderAccountGuest();
+    guestPanelEl.classList.remove('hidden');
+    onlineContentEl.classList.add('hidden');
+    roomCountEl.classList.add('hidden');
+    roomCountEl.textContent = '0';
+    roomsSummaryEl.textContent = '登录后查看';
+    gameFiltersEl.classList.add('hidden');
+    gameFiltersEl.innerHTML = '';
+    roomsListEl.innerHTML = '';
+    emptyStateEl.classList.add('hidden');
+    lastRoomsSig = '';
+    hideCreateError();
+  }
+
+  /* ---------------- 房间列表渲染 ---------------- */
+
+  function gameOf(room) {
+    return (room && gameById[room.game]) || gameById[DEFAULT_GAME_ID];
+  }
+
+  function renderFilters() {
+    if (ONLINE_GAMES.length <= 1) {
+      filterGame = 'all';
+      gameFiltersEl.classList.add('hidden');
+      gameFiltersEl.innerHTML = '';
+      return;
+    }
+    if (filterGame !== 'all' && !gameById[filterGame]) filterGame = 'all';
+    gameFiltersEl.innerHTML = '';
+    var items = [{ id: 'all', icon: '🎮', name: '全部' }].concat(ONLINE_GAMES);
+    for (var i = 0; i < items.length; i++) {
+      (function (item) {
+        var btn = WZQ.el('button', 'filter-btn' + (filterGame === item.id ? ' active' : ''), item.icon + ' ' + item.name);
+        btn.type = 'button';
+        btn.dataset.filterGame = item.id;
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', filterGame === item.id ? 'true' : 'false');
+        gameFiltersEl.appendChild(btn);
+      })(items[i]);
+    }
+    gameFiltersEl.classList.remove('hidden');
+  }
+
+  gameFiltersEl.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-filter-game]') : null;
+    if (!btn) return;
+    var next = btn.getAttribute('data-filter-game');
+    if (next === filterGame) return;
+    filterGame = next;
+    renderFilters();
+    lastRoomsSig = '';
+    renderRooms();
   });
 
-  /* ---------------- 联机五子棋入口 ---------------- */
+  function roomActions(room) {
+    var game = gameOf(room);
+    var id = encodeURIComponent(String(room.id || ''));
+    var base = game.roomPath + '?id=' + id;
+    var myId = me ? Number(me.id) : 0;
+    var isHost = !!(room.black && Number(room.black.id) === myId);
+    var isWhite = !!(room.white && Number(room.white.id) === myId);
+    var isPlayer = isHost || isWhite;
+    var actions = [];
 
-  if (onlineCard) {
-    onlineCard.addEventListener('click', function (ev) {
-      // 已登录：交给链接正常跳转
-      if (authState === 'user') return;
-      // 未登录：拦截跳转，弹出登录提示
-      ev.preventDefault();
-      if (authState === 'guest') {
-        openLoginModal();
-        return;
+    if (room.status === 'waiting') {
+      var host = room.black || room.white;
+      var iAmHost = !!(host && Number(host.id) === myId);
+      if (iAmHost) {
+        actions.push({ label: '进入房间', href: base, kind: 'primary' });
+      } else if (host && host.connected === false) {
+        // 房主掉线期间新玩家不能入座，只能观战
+        actions.push({ label: '观战', href: base + '&spectate=1', kind: 'primary' });
+      } else {
+        actions.push({ label: '加入房间', href: base, kind: 'primary' });
+        actions.push({ label: '观战', href: base + '&spectate=1', kind: 'ghost' });
       }
-      // 登录状态还在加载：等结果出来再决定进大厅还是弹窗
-      mePromise.then(function (user) {
-        if (user) window.location.href = ONLINE_URL;
-        else openLoginModal();
-      });
+    } else if (room.status === 'finished') {
+      if (isPlayer) actions.push({ label: '查看结算', href: base, kind: 'primary' });
+      else actions.push({ label: '观战结算', href: base + '&spectate=1', kind: 'primary' });
+    } else {
+      if (isPlayer) actions.push({ label: '进入对局', href: base, kind: 'primary' });
+      else actions.push({ label: '观战', href: base + '&spectate=1', kind: 'primary' });
+    }
+    return actions;
+  }
+
+  function buildPlayerBlock(side, p, room) {
+    var cls = 'player ' + side;
+    if (!p) cls += ' vacant';
+    else if (p.leftAfterFinish || (room.status !== 'finished' && p.connected === false)) cls += ' offline';
+    var wrap = WZQ.el('div', cls);
+
+    var avWrap = WZQ.el('span', 'avatar-wrap');
+    var av = WZQ.el('span', 'avatar');
+    if (p) {
+      WZQ.renderAvatar(av, p);
+    } else {
+      av.textContent = '＋';
+    }
+    avWrap.appendChild(av);
+    avWrap.appendChild(WZQ.el('span', 'side-chip ' + side, side === 'black' ? '黑' : '白'));
+    wrap.appendChild(avWrap);
+
+    var meta = WZQ.el('div', 'player-meta');
+    if (p) {
+      var nameLine = WZQ.el('div', 'player-name-line');
+      nameLine.appendChild(WZQ.el('span', 'player-name', p.nickname || p.username || '玩家'));
+      if (p.title) {
+        var tb = WZQ.el('span', 'title-badge', p.title);
+        tb.title = '头衔：' + p.title;
+        nameLine.appendChild(tb);
+      }
+      meta.appendChild(nameLine);
+
+      var subText = side === 'black' ? '黑方 · 先手' : '白方 · 后手';
+      var subCls = 'player-sub';
+      if (p.leftAfterFinish) {
+        subCls += ' warn';
+        subText = '已退出房间';
+      } else if (p.connected === false) {
+        subCls += ' warn';
+        if (room.status === 'waiting') subText = '掉线 · 等待重连';
+        else if (room.status === 'playing') subText = '掉线 · 30 秒内未回判负';
+        else subText = '已离线';
+      }
+      meta.appendChild(WZQ.el('div', subCls, subText));
+    } else {
+      meta.appendChild(WZQ.el('div', 'player-name muted', '等待玩家加入…'));
+      meta.appendChild(WZQ.el('div', 'player-sub', side === 'black' ? '黑方 · 先手' : '白方 · 后手'));
+    }
+    wrap.appendChild(meta);
+    return wrap;
+  }
+
+  function buildRoomCard(room) {
+    var game = gameOf(room);
+    var id = String(room.id || '');
+    var isPlaying = room.status === 'playing';
+    var isFinished = room.status === 'finished';
+    var card = WZQ.el('article', 'room-card ' + (isPlaying ? 'status-playing' : isFinished ? 'status-finished' : 'status-waiting'));
+    card.dataset.roomId = id;
+
+    var top = WZQ.el('div', 'room-top');
+    var idWrap = WZQ.el('div', 'room-id-wrap');
+    idWrap.appendChild(WZQ.el('span', 'game-badge', game.icon + ' ' + game.name));
+    idWrap.appendChild(WZQ.el('span', 'room-label', '房间号'));
+    idWrap.appendChild(WZQ.el('span', 'room-id', id));
+    var copyBtn = WZQ.el('button', 'copy-btn', '📋 复制邀请');
+    copyBtn.type = 'button';
+    copyBtn.dataset.copyUrl = window.location.origin + game.roomPath + '?id=' + encodeURIComponent(id);
+    copyBtn.title = '复制邀请链接';
+    idWrap.appendChild(copyBtn);
+    top.appendChild(idWrap);
+
+    var pill = WZQ.el('span', 'status-pill ' + (isPlaying ? 'playing' : isFinished ? 'finished' : 'waiting'));
+    pill.appendChild(WZQ.el('span', 'pill-dot'));
+    pill.appendChild(document.createTextNode(isPlaying ? '对局中' : isFinished ? '已结束' : '等待中'));
+    top.appendChild(pill);
+    card.appendChild(top);
+
+    var players = WZQ.el('div', 'players');
+    players.appendChild(buildPlayerBlock('black', room.black || null, room));
+    players.appendChild(WZQ.el('div', 'vs', 'VS'));
+    players.appendChild(buildPlayerBlock('white', room.white || null, room));
+    card.appendChild(players);
+
+    var bottom = WZQ.el('div', 'room-bottom');
+    var meta = WZQ.el('div', 'room-meta');
+    if (Number(room.round) > 1) meta.appendChild(WZQ.el('span', 'meta-chip round', '第 ' + room.round + ' 局'));
+    meta.appendChild(WZQ.el('span', 'meta-chip spec', '👁 观战 ' + (Number(room.spectators) || 0) + ' 人'));
+    meta.appendChild(WZQ.el('span', 'meta-chip', WZQ.formatTime(room.createdAt) + ' 创建'));
+    bottom.appendChild(meta);
+
+    var actionsEl = WZQ.el('div', 'room-actions');
+    var actions = roomActions(room);
+    for (var i = 0; i < actions.length; i++) {
+      var a = WZQ.el('a', 'btn ' + actions[i].kind, actions[i].label);
+      a.href = actions[i].href;
+      actionsEl.appendChild(a);
+    }
+    bottom.appendChild(actionsEl);
+    card.appendChild(bottom);
+    return card;
+  }
+
+  function renderRooms() {
+    if (authState !== 'user') return;
+    var visible = [];
+    for (var r = 0; r < rooms.length; r++) {
+      var rid = rooms[r] && rooms[r].game ? rooms[r].game : DEFAULT_GAME_ID;
+      if (filterGame === 'all' || rid === filterGame) visible.push(rooms[r]);
+    }
+
+    var waiting = 0, playing = 0, finished = 0;
+    for (var i = 0; i < visible.length; i++) {
+      if (visible[i].status === 'playing') playing++;
+      else if (visible[i].status === 'finished') finished++;
+      else waiting++;
+    }
+    roomCountEl.textContent = String(visible.length);
+    roomsSummaryEl.textContent = visible.length
+      ? ('等待 ' + waiting + ' · 对局 ' + playing + (finished ? ' · 已结束 ' + finished : ''))
+      : '实时更新';
+
+    var sig = JSON.stringify(visible) + '|' + (me ? me.id : 0) + '|' + filterGame;
+    if (sig === lastRoomsSig) return;
+    lastRoomsSig = sig;
+
+    roomsListEl.innerHTML = '';
+    if (!visible.length) {
+      roomsListEl.classList.add('hidden');
+      emptyStateEl.classList.remove('hidden');
+      return;
+    }
+    roomsListEl.classList.remove('hidden');
+    emptyStateEl.classList.add('hidden');
+    var frag = document.createDocumentFragment();
+    for (var j = 0; j < visible.length; j++) frag.appendChild(buildRoomCard(visible[j]));
+    roomsListEl.appendChild(frag);
+  }
+
+  /* ---------------- 复制邀请链接 ---------------- */
+
+  roomsListEl.addEventListener('click', function (ev) {
+    var target = ev.target;
+    var btn = target && target.closest ? target.closest('[data-copy-url]') : null;
+    if (!btn) return;
+    ev.preventDefault();
+    var url = btn.getAttribute('data-copy-url') || '';
+    if (!url) return;
+    WZQ.copyText(url).then(function (ok) {
+      if (ok) {
+        btn.textContent = '✓ 已复制';
+        showToast('邀请链接已复制，发给好友即可加入');
+        var b = btn;
+        setTimeout(function () { if (b && b.isConnected && b.textContent === '✓ 已复制') b.textContent = '📋 复制邀请'; }, 1600);
+      } else {
+        showToast('复制失败，请手动复制：' + url);
+      }
+    });
+  });
+
+  /* ---------------- 选择游戏 / 创建房间 ---------------- */
+
+  function renderGameOptions() {
+    gameOptionsEl.innerHTML = '';
+    for (var i = 0; i < ONLINE_GAMES.length; i++) {
+      (function (game) {
+        var selected = selectedGameId === game.id;
+        var btn = WZQ.el('button', 'game-option' + (selected ? ' selected' : ''));
+        btn.type = 'button';
+        btn.dataset.gameId = game.id;
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', selected ? 'true' : 'false');
+        btn.appendChild(WZQ.el('span', 'go-icon', game.icon));
+        var body = WZQ.el('span', 'go-body');
+        body.appendChild(WZQ.el('span', 'go-name', game.name));
+        body.appendChild(WZQ.el('span', 'go-desc', game.desc));
+        btn.appendChild(body);
+        btn.appendChild(WZQ.el('span', 'go-check', '✓'));
+        btn.addEventListener('click', function () {
+          if (createBusy) return;
+          selectedGameId = game.id;
+          hidePickerError();
+          var options = gameOptionsEl.querySelectorAll('.game-option');
+          for (var k = 0; k < options.length; k++) {
+            var on = options[k].dataset.gameId === selectedGameId;
+            options[k].classList.toggle('selected', on);
+            options[k].setAttribute('aria-checked', on ? 'true' : 'false');
+          }
+          pickerConfirmEl.disabled = createBusy || !selectedGameId;
+        });
+        gameOptionsEl.appendChild(btn);
+      })(ONLINE_GAMES[i]);
+    }
+    pickerConfirmEl.disabled = createBusy || !selectedGameId;
+  }
+
+  function openGamePicker() {
+    if (createBusy || pickerOpen) return;
+    hideCreateError();
+    if (authState !== 'user') {
+      window.location.href = LOGIN_URL;
+      return;
+    }
+    if (!ws || ws.readyState !== 1) {
+      showCreateError('与服务器的连接已断开，正在重连，请稍候再试');
+      if (!ws && !pageLeaving) { reconnectAttempt = 0; connect(); }
+      return;
+    }
+    pickerOpen = true;
+    // 只有一个联机游戏时默认选中它；以后有多个游戏时需要主动选择
+    selectedGameId = ONLINE_GAMES.length === 1 ? ONLINE_GAMES[0].id : '';
+    hidePickerError();
+    setCreateBusy(false);
+    renderGameOptions();
+    pickerOverlayEl.classList.remove('hidden');
+    try { pickerConfirmEl.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  }
+
+  function closeGamePicker() {
+    if (createBusy) return;
+    pickerOpen = false;
+    pickerOverlayEl.classList.add('hidden');
+    hidePickerError();
+  }
+
+  function sendCreateRequest() {
+    if (createBusy) return;
+    if (!selectedGameId || !gameById[selectedGameId]) {
+      showPickerError('请先选择要玩的游戏');
+      return;
+    }
+    if (!ws || ws.readyState !== 1) {
+      showPickerError('与服务器的连接已断开，请稍后再试');
+      return;
+    }
+    hidePickerError();
+    setCreateBusy(true);
+    try {
+      ws.send(JSON.stringify({ type: 'create', game: selectedGameId }));
+    } catch (e) {
+      setCreateBusy(false);
+      showPickerError('发送失败，请检查网络后重试');
+      return;
+    }
+    clearTimeout(createTimer);
+    createTimer = setTimeout(function () {
+      if (!createBusy) return;
+      setCreateBusy(false);
+      showPickerError('创建超时，请检查网络后重试');
+    }, 6000);
+  }
+
+  createBtn.addEventListener('click', openGamePicker);
+  pickerConfirmEl.addEventListener('click', sendCreateRequest);
+  pickerCancelEl.addEventListener('click', closeGamePicker);
+  pickerOverlayEl.addEventListener('click', function (ev) {
+    if (ev.target === pickerOverlayEl) closeGamePicker();
+  });
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.key === 'Escape' || ev.key === 'Esc') && pickerOpen) closeGamePicker();
+  });
+
+  /* ---------------- WebSocket ---------------- */
+
+  function stopPing() {
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+  }
+
+  function startPing() {
+    stopPing();
+    pingTimer = setInterval(function () {
+      if (ws && ws.readyState === 1) {
+        try { ws.send(JSON.stringify({ type: 'ping' })); } catch (e) { /* ignore */ }
+      }
+    }, 12000);
+  }
+
+  function closeSocket() {
+    stopPing();
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+    var old = ws;
+    ws = null;
+    if (old) {
+      try { old.onclose = null; old.onmessage = null; old.onopen = null; old.onerror = null; } catch (e) { /* ignore */ }
+      try { old.close(); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function scheduleReconnect(delay) {
+    if (pageLeaving || authState !== 'user') return;
+    clearTimeout(reconnectTimer);
+    var d = typeof delay === 'number' ? delay : Math.min(1000 * Math.pow(2, reconnectAttempt), 5000);
+    reconnectAttempt++;
+    reconnectTimer = setTimeout(function () { connect(); }, d);
+  }
+
+  function connect() {
+    if (pageLeaving || authState !== 'user') return;
+    if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+
+    var proto = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+    var sock;
+    try {
+      sock = new WebSocket(proto + window.location.host + '/api/game/ws');
+    } catch (e) {
+      setConn('offline');
+      scheduleReconnect(1500);
+      return;
+    }
+    ws = sock;
+    var opened = false;
+    setConn('connecting');
+
+    sock.onopen = function () {
+      if (ws !== sock) return;
+      opened = true;
+      reconnectAttempt = 0;
+      hideCreateError();
+      setConn('online');
+      startPing();
+    };
+    sock.onmessage = function (ev) {
+      if (ws !== sock) return;
+      var msg;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      handleMessage(msg);
+    };
+    sock.onclose = function () {
+      if (ws !== sock) return;
+      ws = null;
+      stopPing();
+      if (pageLeaving) return;
+      setConn('offline');
+      if (opened) {
+        scheduleReconnect(1000);
+      } else {
+        // 握手失败：可能是登录过期，先确认登录状态
+        checkAuthThenReconnect();
+      }
+    };
+    sock.onerror = function () { /* 由 onclose 统一处理 */ };
+  }
+
+  function checkAuthThenReconnect() {
+    if (authChecking || pageLeaving) return;
+    authChecking = true;
+    fetchMe().then(function (user) {
+      authChecking = false;
+      if (pageLeaving) return;
+      if (!user) { setGuest(); return; }
+      if (!me) { me = user; renderAccountUser(); }
+      scheduleReconnect(800);
     });
   }
+
+  function handleMessage(msg) {
+    if (!msg || typeof msg.type !== 'string') return;
+    if (msg.type === 'lobby') {
+      rooms = Array.isArray(msg.rooms) ? msg.rooms : [];
+      renderRooms();
+      return;
+    }
+    if (msg.type === 'created') {
+      clearTimeout(createTimer);
+      createTimer = null;
+      setCreateBusy(false);
+      var roomId = String(msg.roomId || '');
+      var game = gameById[String(msg.game || DEFAULT_GAME_ID)];
+      if (game && /^\d{6}$/.test(roomId)) {
+        pageLeaving = true;
+        closeSocket();
+        window.location.href = game.roomPath + '?id=' + encodeURIComponent(roomId) + '&create=1';
+      } else {
+        showCreateFailure('创建失败：房间信息异常，请重试');
+      }
+      return;
+    }
+    if (msg.type === 'error') {
+      var text = msg.message || '操作失败，请稍后再试';
+      if (createBusy) {
+        clearTimeout(createTimer);
+        createTimer = null;
+        setCreateBusy(false);
+        showCreateFailure(text);
+      } else {
+        showToast(text);
+      }
+    }
+  }
+
+  /* ---------------- 刷新 / 前后台切换 / 网络恢复 ---------------- */
+
+  $('refreshBtn').addEventListener('click', function () {
+    if (authState === 'user') {
+      closeSocket();
+      reconnectAttempt = 0;
+      lastRoomsSig = '';
+      hideCreateError();
+      connect();
+      return;
+    }
+    fetchMe().then(function (user) {
+      if (user) setLoggedIn(user);
+      else setGuest();
+    });
+  });
+
+  $('loginBtn').addEventListener('click', function () {
+    window.location.href = LOGIN_URL;
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || pageLeaving || authState !== 'user') return;
+    if (!ws || ws.readyState > 1) {
+      reconnectAttempt = 0;
+      connect();
+    } else if (ws.readyState === 1) {
+      try { ws.send(JSON.stringify({ type: 'ping' })); } catch (e) { /* ignore */ }
+    }
+  });
+
+  window.addEventListener('online', function () {
+    if (pageLeaving || authState !== 'user') return;
+    if (!ws || ws.readyState > 1) {
+      reconnectAttempt = 0;
+      connect();
+    }
+  });
+
+  window.addEventListener('pagehide', function () {
+    pageLeaving = true;
+    closeSocket();
+  });
+
+  /* ---------------- 启动 ---------------- */
+
+  fetchMe().then(function (user) {
+    if (user) setLoggedIn(user);
+    else setGuest();
+  });
 })();
 </script>
 </body>

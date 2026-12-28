@@ -1,10 +1,8 @@
-// 联机五子棋页面登录保护：未登录直接打开大厅或房间链接时，跳转到登录页并带回原地址
+// 联机房间页面登录保护：未登录直接打开房间链接时，跳转到登录页并带回原地址
+// 统一大厅 /games/ 允许未登录浏览单机游戏，联机房间区在页面内提示登录
 import { getSessionUser } from '../../_lib/auth.js';
 
 const PAGE_PATHS = new Set([
-  '/games/wuziqi-online',
-  '/games/wuziqi-online/',
-  '/games/wuziqi-online/index.html',
   '/games/wuziqi-online/room',
   '/games/wuziqi-online/room/',
   '/games/wuziqi-online/room/index.html'
@@ -12,8 +10,6 @@ const PAGE_PATHS = new Set([
 
 function normalizeTarget(pathname, search) {
   let path = pathname;
-  if (path === '/games/wuziqi-online') path = '/games/wuziqi-online/';
-  if (path === '/games/wuziqi-online/index.html') path = '/games/wuziqi-online/';
   if (path === '/games/wuziqi-online/room') path = '/games/wuziqi-online/room/';
   if (path === '/games/wuziqi-online/room/index.html') path = '/games/wuziqi-online/room/';
   return path + search;

@@ -6,7 +6,7 @@
   if (!WZQ) return;
 
   var SIZE = 15;
-  var LOBBY_URL = '/games/wuziqi-online/';
+  var LOBBY_URL = '/games/';
   var CHAT_MAX = 100;
   var CHAT_KEEP = 50;
   var PING_INTERVAL = 12000;
@@ -232,7 +232,7 @@
 
   function sideSub(side, p, now) {
     var room = S.room;
-    if (!p) return { text: '白方 · 后手', cls: '' };
+    if (!p) return { text: side === 'black' ? '黑方 · 先手' : '白方 · 后手', cls: '' };
     var base = S.role === side ? ('你 · ' + (side === 'black' ? '执黑先手' : '执白后手')) : (side === 'black' ? '黑方 · 先手' : '白方 · 后手');
     if (room.status === 'finished') {
       return { text: base + (p.leftAfterFinish ? ' · 已退出' : ''), cls: p.leftAfterFinish ? 'warn' : '' };
@@ -292,15 +292,19 @@
       });
     }
     if (room.status === 'waiting') {
+      // 房主随机执黑或执白，等待的是空着的那一方
+      var vacantSide = room.players.black ? 'white' : 'black';
+      var vacantLabel = vacantSide === 'white' ? '白方' : '黑方';
+      var seatedLabel = vacantSide === 'white' ? '黑方' : '白方';
       var subW, subWCls = '';
       if (disc) {
         var s1 = remainSec(disc.p.deadline, now);
         subW = s1 > 0 ? ('⚠ 房主掉线，' + s1 + ' 秒内未重连房间将解散') : '⚠ 房主掉线，正在判定…';
         subWCls = 'warn';
       } else {
-        subW = my ? '把房间号或邀请链接发给好友吧' : '黑方已就位，对局即将开始';
+        subW = my ? '把房间号或邀请链接发给好友吧' : (seatedLabel + '已就位，等待' + vacantLabel + '加入');
       }
-      return { text: '⏳ 等待白方加入…', cls: 'waiting', sub: subW, subCls: subWCls };
+      return { text: '⏳ 等待' + vacantLabel + '加入…', cls: 'waiting', sub: subW, subCls: subWCls };
     }
     if (room.status === 'playing') {
       var turn = room.turn;
@@ -427,7 +431,7 @@
 
     updateReminderUI(now, my);
 
-    waitBoxEl.classList.toggle('hidden', !(room.status === 'waiting' && S.role === 'black'));
+    waitBoxEl.classList.toggle('hidden', !(room.status === 'waiting' && my));
 
     // 结果条
     if (room.status === 'finished') {
@@ -693,7 +697,7 @@
       openConfirm('退出对局？', '对局正在进行，现在退出会被判负，对手直接获胜。', '认输并退出');
       return;
     }
-    if (room.status === 'waiting' && S.role === 'black') {
+    if (room.status === 'waiting' && myColor()) {
       openConfirm('解散房间？', '你是房主，离开后房间会立即解散，等待中的好友会被请出。', '解散并退出');
       return;
     }
@@ -1084,7 +1088,7 @@
 
     if (room.status === 'waiting') {
       if (!my) showToast('观战者只能观看和聊天，不能落子或提醒');
-      else showToast('等待白方加入后就可以落子啦');
+      else showToast('等待另一位玩家加入后就可以落子啦');
       return;
     }
     if (room.status === 'finished') {

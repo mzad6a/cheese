@@ -12,6 +12,8 @@ import {
 /* ---------------- 规则常量 ---------------- */
 
 const ROOM_ID_RE = /^\d{6}$/;
+const DEFAULT_GAME = 'wuziqi-online';
+const ONLINE_GAMES = new Set([DEFAULT_GAME]); // 统一大厅当前支持创建房间的联机游戏
 const DISCONNECT_GRACE_MS = 30 * 1000;      // 掉线后保留座位 30 秒
 const REMIND_TTL_MS = 10 * 1000;            // 提醒标记保留 10 秒
 const REMIND_COOLDOWN_MS = 2 * 1000;        // 同一玩家提醒间隔
@@ -174,6 +176,7 @@ function createWaitingState(roomId, hostProfile, now) {
   const hostStartsBlack = crypto.getRandomValues(new Uint32Array(1))[0] % 2 === 0;
   const state = {
     id: roomId,
+    game: DEFAULT_GAME,
     status: 'waiting',
     round: 1,
     createdAt: now,
@@ -195,7 +198,7 @@ function createWaitingState(roomId, hostProfile, now) {
     cooldown: {},
     rate: {}
   };
-  pushSystem(state, '房间已创建，等待白方加入。把房间号或邀请链接发给好友吧！', now);
+  pushSystem(state, `房间已创建，等待${hostStartsBlack ? '白方' : '黑方'}加入。把房间号或邀请链接发给好友吧！`, now);
   return state;
 }
 
@@ -264,7 +267,7 @@ export class WuziqiLobby extends DurableObject {
       return;
     }
     if (msg.type === 'create') {
-      await this.handleCreate(ws, att, now);
+      await this.handleCreate(ws, att, now, msg.game);
     }
   }
 
@@ -337,7 +340,13 @@ export class WuziqiLobby extends DurableObject {
     await this.ctx.storage.put('lobby', { rooms: this.rooms, recent: this.recent });
   }
 
-  async handleCreate(ws, att, now) {
+  async handleCreate(ws, att, now, rawGame) {
+    const game = rawGame === undefined || rawGame === null || rawGame === '' ? DEFAULT_GAME : String(rawGame);
+    if (!ONLINE_GAMES.has(game)) {
+      safeSend(ws, { type: 'error', code: 'UNSUPPORTED_GAME', message: '暂不支持创建该联机游戏房间' });
+      return;
+    }
+
     const dirty = this.prune(now);
     const rooms = Object.values(this.rooms).filter(r => r && isActiveStatus(r.status));
 
@@ -350,7 +359,10 @@ export class WuziqiLobby extends DurableObject {
       safeSend(ws, { type: 'error', code: 'CREATE_TOO_FAST', message: '创建太频繁，请稍一秒再试' });
       return;
     }
-    const hosted = rooms.filter(r => r.black && r.black.id === att.userId).length;
+    // 房主可能执黑也可能执白，等待房间只有一人；统计该用户参与的所有未结束房间
+    const hosted = rooms.filter(r =>
+      (r.black && r.black.id === att.userId) || (r.white && r.white.id === att.userId)
+    ).length;
     if (hosted >= LOBBY_MAX_HOSTED) {
       safeSend(ws, { type: 'error', code: 'TOO_MANY_ROOMS', message: '你已有多个未结束的房间，请先结束或解散后再创建' });
       return;
@@ -371,7 +383,7 @@ export class WuziqiLobby extends DurableObject {
 
     this.pending[roomId] = now + LOBBY_PENDING_TTL_MS;
     this.lastCreateByUser[att.userId] = now;
-    safeSend(ws, { type: 'created', roomId });
+    safeSend(ws, { type: 'created', roomId, game });
     if (dirty) {
       try { await this.save(); } catch (e) { /* ignore */ }
     }
@@ -387,7 +399,11 @@ export class WuziqiLobby extends DurableObject {
     const id = String(summary.id);
     this.prune(now);
     if (summary.status === 'waiting' || summary.status === 'playing' || summary.status === 'finished') {
-      this.rooms[id] = summary;
+      // 旧房间摘要没有 game 字段时归入五子棋，保持统一大厅的数据结构一致
+      this.rooms[id] = {
+        ...summary,
+        game: ONLINE_GAMES.has(summary.game) ? summary.game : DEFAULT_GAME
+      };
       delete this.recent[id];
       delete this.pending[id];
     } else {
@@ -677,6 +693,7 @@ export class WuziqiRoom extends DurableObject {
     const s = this.state;
     return {
       id: s.id,
+      game: s.game || DEFAULT_GAME,
       status: s.status,
       round: s.round,
       createdAt: s.createdAt,
@@ -723,6 +740,7 @@ export class WuziqiRoom extends DurableObject {
     const s = this.state;
     return {
       id: s.id,
+      game: s.game || DEFAULT_GAME,
       status: s.status,
       round: s.round,
       createdAt: s.createdAt,

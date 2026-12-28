@@ -1,4 +1,4 @@
-// 联机五子棋 WebSocket 同源入口：GET /api/game/ws?room=房间号（不传 room 就是大厅）
+// 联机游戏 WebSocket 同源入口：GET /api/game/ws?room=房间号（不传 room 就是统一大厅）
 // 先用现有登录 Cookie 鉴权，再把用户公开资料与升级请求转发给 Durable Object。
 // 浏览器只连接本站同源地址，不需要跨域 Cookie，也不需要把 DO 暴露到公网。
 
@@ -39,7 +39,7 @@ export async function onRequest({ request, env }) {
     return json({ ok: false, code: 'SERVER_ERROR', message: '服务器开小差了，请稍后再试' }, 500);
   }
   if (!user) {
-    return json({ ok: false, code: 'UNAUTHORIZED', message: '请先登录后再进入联机五子棋' }, 401);
+    return json({ ok: false, code: 'UNAUTHORIZED', message: '请先登录后再使用联机功能' }, 401);
   }
 
   const url = new URL(request.url);
