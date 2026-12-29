@@ -72,6 +72,10 @@
     legal: [],               // 已选中棋子的合法走法
     selKey: '',              // 选择时的局面键；局面变化后自动清除选择
     chessBoardKey: '',       // 当前局面的键（回合/步数/局数/状态）
+    chessRendered: false,    // 是否已经渲染过一帧国际象棋局面（首帧不播走子动画）
+    chessMoveCount: 0,       // 上一次渲染时的 moveCount
+    chessRound: 0,           // 上一次渲染时的 round
+    chessAnim: null,         // 正在播放的走子动画部件
     pendingPromo: null,      // 等待选择升变棋子的走法 { from, to, mode: 'move' | 'remind', kind }
     promoOpen: false,
     chatMap: new Map(),
@@ -200,6 +204,10 @@
   }
 
   function buildBoardDom() {
+    cancelChessMoveAnim();
+    S.chessRendered = false;
+    S.chessMoveCount = 0;
+    S.chessRound = 0;
     boardEl.innerHTML = '';
     var frag = document.createDocumentFragment();
     S.cells = [];
@@ -256,12 +264,139 @@
     S.selKey = '';
   }
 
+  /* ---------------- 国际象棋走子动画（飞行棋子 + 被吃棋子淡出） ---------------- */
+
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function cancelChessMoveAnim() {
+    var parts = S.chessAnim;
+    S.chessAnim = null;
+    if (!parts) return;
+    for (var i = 0; i < parts.length; i++) {
+      try { if (parts[i].anim) parts[i].anim.cancel(); } catch (e) { /* ignore */ }
+      parts[i].finish();
+    }
+  }
+
+  function createChessFlyNode(cellIdx, glyph, colorCls) {
+    var cell = S.cells[cellIdx];
+    if (!cell || !boardEl || !glyph) return null;
+    var br = boardEl.getBoundingClientRect();
+    var cr = cell.getBoundingClientRect();
+    if (!cr.width) return null;
+    var fly = document.createElement('span');
+    fly.className = 'piece-fly ' + colorCls;
+    fly.textContent = glyph;
+    fly.setAttribute('aria-hidden', 'true');
+    fly.style.left = (cr.left - br.left) + 'px';
+    fly.style.top = (cr.top - br.top) + 'px';
+    fly.style.width = cr.width + 'px';
+    fly.style.height = cr.height + 'px';
+    boardEl.appendChild(fly);
+    return fly;
+  }
+
+  function animateChessMove(move) {
+    if (!move || !boardEl || typeof move.from !== 'number' || typeof move.to !== 'number' || move.from === move.to) return;
+    if (prefersReducedMotion()) return;
+    cancelChessMoveAnim();
+    var parts = [];
+    var movingCls = String(move.piece || '').toUpperCase() === String(move.piece || '') ? 'white' : 'black';
+    var dist = Math.max(Math.abs((move.to & 7) - (move.from & 7)), Math.abs((move.to >> 3) - (move.from >> 3)));
+    var duration = Math.min(260, 170 + dist * 14);
+
+    function addSlide(fromIdx, toIdx, glyph, cls) {
+      if (fromIdx === toIdx || !glyph) return;
+      var fromEl = S.cells[fromIdx], toEl = S.cells[toIdx];
+      if (!fromEl || !toEl) return;
+      var target = toEl.querySelector('.piece');
+      var fly = createChessFlyNode(fromIdx, glyph, cls);
+      if (!fly) return;
+      if (target) target.classList.add('piece-arriving');
+      var fr = fromEl.getBoundingClientRect(), tr = toEl.getBoundingClientRect();
+      var dx = tr.left - fr.left, dy = tr.top - fr.top;
+      var anim = null;
+      if (fly.animate) {
+        anim = fly.animate([
+          { transform: 'translate(0px, -2%) scale(1)' },
+          { transform: 'translate(' + (dx * 0.5) + 'px, ' + (dy * 0.5) + 'px) translateY(-2%) scale(1.08)', offset: 0.55 },
+          { transform: 'translate(' + dx + 'px, ' + dy + 'px) translateY(-2%) scale(1)' }
+        ], { duration: duration, easing: 'cubic-bezier(0.25, 0.7, 0.3, 1)' });
+      }
+      var done = false;
+      var part = {
+        anim: anim,
+        finish: function () {
+          if (done) return;
+          done = true;
+          if (target) target.classList.remove('piece-arriving');
+          if (fly.parentNode) fly.parentNode.removeChild(fly);
+        }
+      };
+      if (anim) anim.onfinish = part.finish; else part.finish();
+      parts.push(part);
+    }
+
+    // 主棋子：升变时用升变后的棋子字形
+    var toPiece = S.cells[move.to] ? S.cells[move.to].querySelector('.piece') : null;
+    var mainGlyph = (move.promotion && toPiece) ? toPiece.textContent : (CHESS_GLYPHS[String(move.piece || '').toLowerCase()] || '');
+    addSlide(move.from, move.to, mainGlyph, movingCls);
+
+    // 王车易位：车与王同步滑动
+    if (move.castle === 'K' || move.castle === 'Q') {
+      var rookFrom = move.castle === 'K' ? (movingCls === 'white' ? 63 : 7) : (movingCls === 'white' ? 56 : 0);
+      var rookTo = move.castle === 'K' ? move.to - 1 : move.to + 1;
+      addSlide(rookFrom, rookTo, CHESS_GLYPHS.r, movingCls);
+    }
+
+    // 被吃掉的棋子：原地缩小旋转淡出（吃过路兵时在被吃兵原来的格子上）
+    if (move.captured) {
+      var capSq = move.ep ? move.to + (movingCls === 'white' ? 8 : -8) : move.to;
+      var capGlyph = CHESS_GLYPHS[String(move.captured).toLowerCase()] || '';
+      var ghost = createChessFlyNode(capSq, capGlyph, movingCls === 'white' ? 'black' : 'white');
+      if (ghost) {
+        var capAnim = null;
+        if (ghost.animate) {
+          capAnim = ghost.animate([
+            { transform: 'translate(0px, -2%) scale(1) rotate(0deg)', opacity: 1, offset: 0 },
+            { transform: 'translate(0px, -2%) scale(1.06) rotate(0deg)', opacity: 1, offset: 0.45 },
+            { transform: 'translate(0px, -2%) scale(0.5) rotate(14deg)', opacity: 0 }
+          ], { duration: Math.round(duration * 0.85), easing: 'ease-in' });
+        }
+        (function (g, a) {
+          var cDone = false;
+          var cPart = {
+            anim: a,
+            finish: function () {
+              if (cDone) return;
+              cDone = true;
+              if (g.parentNode) g.parentNode.removeChild(g);
+            }
+          };
+          if (a) a.onfinish = cPart.finish; else cPart.finish();
+          parts.push(cPart);
+        })(ghost, capAnim);
+      }
+    }
+    S.chessAnim = parts;
+  }
+
   /* 国际象棋幂等渲染：棋子、选中高亮、合法落点、最近一步、将军红框 */
   function renderChessBoard() {
     var room = S.room;
     if (!room) return;
     var board = Array.isArray(room.board) ? room.board : [];
     var last = room.lastMove;
+    var roundNow = Number(room.round) || 1;
+    var moveNow = Number(room.moveCount) || 0;
+    // 仅当已渲染过同一局、步数恰好 +1 时才播放走子动画；首帧/换局/悔棋/选择变化都不重播
+    var animMove = null;
+    if (S.chessRendered && last && typeof last.from === 'number' && typeof last.to === 'number' && last.from !== last.to &&
+        roundNow === S.chessRound && moveNow === S.chessMoveCount + 1) {
+      animMove = last;
+    }
     var legalMap = Object.create(null);
     var capMap = Object.create(null);
     if (S.selected >= 0) {
@@ -309,6 +444,11 @@
       el.classList.toggle('last-to', !!(last && last.to === i));
       el.classList.toggle('check', checkSq === i);
     }
+    S.chessRendered = true;
+    S.chessRound = roundNow;
+    S.chessMoveCount = moveNow;
+    if (animMove) animateChessMove(animMove);
+    else if (!last) cancelChessMoveAnim();
   }
 
   /* 幂等渲染：已有同色棋子只更新 class，避免动画重播；保留提醒标记节点 */

@@ -163,6 +163,7 @@
   /* 棋盘：8×8 方格，深木色边框 */
   .board.chess {
     --cell: 60px;
+    position: relative;
     display: grid;
     grid-template-columns: repeat(8, var(--cell));
     grid-auto-rows: var(--cell);
@@ -207,19 +208,36 @@
   .cell.dark .coord { color: #f6ead6; }
 
   /* 棋子（实心字形 + 描边，白棋浅色描边、黑棋深色） */
-  .piece {
-    position: relative;
-    z-index: 2;
+  .piece,
+  .piece-fly {
     font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", "Arial Unicode MS", sans-serif;
     font-size: calc(var(--cell) * 0.8);
     line-height: 1;
     pointer-events: none;
     user-select: none;
     -webkit-user-select: none;
+  }
+  .piece {
+    position: relative;
+    z-index: 2;
     transform: translateY(-2%);
     animation: pieceIn 0.16s ease-out;
   }
-  .piece.white {
+  /* 走子动画期间的飞行棋子：绝对定位在棋盘上，不属于任何棋格（不参与格子内棋子统计） */
+  .piece-fly {
+    position: absolute;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    animation: none;
+    will-change: transform, opacity;
+  }
+  /* 目的地棋格里的真实棋子先隐藏，等飞行棋子落位后显示（DOM 仍在，文本/统计不受影响） */
+  .board.chess .piece.piece-arriving { visibility: hidden; }
+  .piece.white,
+  .piece-fly.white {
     color: #fffdf5;
     text-shadow:
       0 0 1px #1f2937, 0 0 1px #1f2937,
@@ -227,7 +245,8 @@
       1px 1px 0 #1f2937, -1px -1px 0 #1f2937, 1px -1px 0 #1f2937, -1px 1px 0 #1f2937,
       0 3px 4px rgba(0,0,0,0.4);
   }
-  .piece.black {
+  .piece.black,
+  .piece-fly.black {
     color: #1c1917;
     text-shadow: 0 0 1px rgba(255,255,255,0.28), 1px 1px 0 rgba(255,255,255,0.18), 0 3px 4px rgba(0,0,0,0.35);
   }
@@ -245,6 +264,7 @@
     background: rgba(250, 204, 21, 0.36);
     pointer-events: none;
     z-index: 1;
+    animation: highlightIn 0.2s ease-out;
   }
   .board.chess .cell.check::after {
     content: '';
@@ -253,6 +273,7 @@
     background: radial-gradient(circle at 50% 50%, rgba(239,68,68,0.92) 0%, rgba(239,68,68,0.5) 42%, rgba(239,68,68,0) 74%);
     pointer-events: none;
     z-index: 1;
+    animation: checkPulse 1.15s ease-in-out infinite;
   }
   .board.chess .cell.selected::after {
     content: '';
@@ -262,6 +283,8 @@
     box-shadow: inset 0 0 0 3px rgba(37, 99, 235, 0.9);
     pointer-events: none;
     z-index: 1;
+    transform-origin: center;
+    animation: selectPop 0.2s ease-out;
   }
   .board.chess .cell.legal::before {
     content: '';
@@ -274,6 +297,7 @@
     background: rgba(15, 23, 42, 0.34);
     pointer-events: none;
     z-index: 3;
+    animation: legalDotIn 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
   .board.chess .cell.legal-capture::before {
     content: '';
@@ -286,6 +310,29 @@
     background: transparent;
     pointer-events: none;
     z-index: 3;
+    animation: legalRingIn 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes highlightIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes selectPop {
+    0% { opacity: 0; transform: scale(1.12); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes checkPulse {
+    0%, 100% { opacity: 0.7; }
+    50% { opacity: 1; }
+  }
+  @keyframes legalDotIn {
+    0% { opacity: 0; transform: scale(0.2); }
+    65% { opacity: 1; transform: scale(1.18); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes legalRingIn {
+    0% { opacity: 0; transform: scale(0.55); }
+    65% { opacity: 1; transform: scale(1.08); }
+    100% { opacity: 1; transform: scale(1); }
   }
   .board.chess .cell.remind-mine { box-shadow: inset 0 0 0 4px rgba(96, 165, 250, 0.95); }
   .board.chess .cell.remind-theirs { box-shadow: inset 0 0 0 4px rgba(251, 191, 36, 0.95); }
@@ -553,7 +600,8 @@
     .board-wrap { padding: 6px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .piece, .panel, .panel-emoji, .panel h2, .panel p, .panel > button, .overlay, .tutorial-panel {
+    .piece, .piece-fly, .panel, .panel-emoji, .panel h2, .panel p, .panel > button, .overlay, .tutorial-panel,
+    .board.chess .cell::before, .board.chess .cell::after {
       animation-duration: .01ms !important;
       animation-iteration-count: 1 !important;
     }
@@ -1503,6 +1551,7 @@
   }
 
   function buildBoardDom() {
+    cancelMoveAnimation();
     boardEl.innerHTML = '';
     var frag = document.createDocumentFragment();
     cellEls = [];
@@ -1536,6 +1585,128 @@
     }
     boardEl.appendChild(frag);
     applyBoardSize();
+  }
+
+  /* ---------------- 走子动画（飞行棋子 + 被吃棋子淡出） ---------------- */
+
+  var activeMoveAnims = null;
+
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function cancelMoveAnimation() {
+    if (!activeMoveAnims) return;
+    var parts = activeMoveAnims;
+    activeMoveAnims = null;
+    for (var i = 0; i < parts.length; i++) {
+      try { if (parts[i].anim) parts[i].anim.cancel(); } catch (e) { /* ignore */ }
+      parts[i].finish();
+    }
+  }
+
+  function createFlyNode(cellIdx, glyph, colorCls) {
+    var cell = cellEls[cellIdx];
+    if (!cell || !boardEl) return null;
+    var br = boardEl.getBoundingClientRect();
+    var cr = cell.getBoundingClientRect();
+    if (!cr.width) return null;
+    var fly = document.createElement('span');
+    fly.className = 'piece-fly ' + colorCls;
+    fly.textContent = glyph;
+    fly.setAttribute('aria-hidden', 'true');
+    fly.style.left = (cr.left - br.left) + 'px';
+    fly.style.top = (cr.top - br.top) + 'px';
+    fly.style.width = cr.width + 'px';
+    fly.style.height = cr.height + 'px';
+    boardEl.appendChild(fly);
+    return fly;
+  }
+
+  function animateChessMove(move) {
+    if (!move || !boardEl || move.from === move.to) return;
+    if (prefersReducedMotion()) return;
+    cancelMoveAnimation();
+    var parts = [];
+    var flags = move.flags || {};
+    var movingCls = move.piece === move.piece.toUpperCase() ? 'white' : 'black';
+    var dist = Math.max(Math.abs((move.to & 7) - (move.from & 7)), Math.abs((move.to >> 3) - (move.from >> 3)));
+    var duration = Math.min(260, 170 + dist * 14);
+
+    function addSlide(fromIdx, toIdx, glyph, cls) {
+      if (fromIdx === toIdx || !glyph) return;
+      var fromEl = cellEls[fromIdx], toEl = cellEls[toIdx];
+      if (!fromEl || !toEl) return;
+      var target = toEl.querySelector('.piece');
+      var fly = createFlyNode(fromIdx, glyph, cls);
+      if (!fly) return;
+      if (target) target.classList.add('piece-arriving');
+      var fr = fromEl.getBoundingClientRect(), tr = toEl.getBoundingClientRect();
+      var dx = tr.left - fr.left, dy = tr.top - fr.top;
+      var anim = null;
+      if (fly.animate) {
+        anim = fly.animate([
+          { transform: 'translate(0px, -2%) scale(1)' },
+          { transform: 'translate(' + (dx * 0.5) + 'px, ' + (dy * 0.5) + 'px) translateY(-2%) scale(1.08)', offset: 0.55 },
+          { transform: 'translate(' + dx + 'px, ' + dy + 'px) translateY(-2%) scale(1)' }
+        ], { duration: duration, easing: 'cubic-bezier(0.25, 0.7, 0.3, 1)' });
+      }
+      var done = false;
+      var part = {
+        anim: anim,
+        finish: function () {
+          if (done) return;
+          done = true;
+          if (target) target.classList.remove('piece-arriving');
+          if (fly.parentNode) fly.parentNode.removeChild(fly);
+        }
+      };
+      if (anim) anim.onfinish = part.finish; else part.finish();
+      parts.push(part);
+    }
+
+    // 主棋子：升变时用升变后的棋子字形
+    var toPiece = cellEls[move.to] ? cellEls[move.to].querySelector('.piece') : null;
+    var mainGlyph = (move.promotion && toPiece) ? toPiece.textContent : (CE.GLYPHS[String(move.piece || '').toLowerCase()] || '');
+    addSlide(move.from, move.to, mainGlyph, movingCls);
+
+    // 王车易位：车与王同步滑动
+    if (flags.castle === 'K' || flags.castle === 'Q') {
+      var rookFrom = flags.castle === 'K' ? (movingCls === 'white' ? 63 : 7) : (movingCls === 'white' ? 56 : 0);
+      var rookTo = flags.castle === 'K' ? move.to - 1 : move.to + 1;
+      addSlide(rookFrom, rookTo, CE.GLYPHS.r, movingCls);
+    }
+
+    // 被吃掉的棋子：原地缩小旋转淡出（吃过路兵时在被吃兵原来的格子上）
+    if (move.captured) {
+      var capSq = flags.ep ? move.to + (movingCls === 'white' ? 8 : -8) : move.to;
+      var capGlyph = CE.GLYPHS[String(move.captured).toLowerCase()] || '';
+      var ghost = createFlyNode(capSq, capGlyph, movingCls === 'white' ? 'black' : 'white');
+      if (ghost) {
+        var capAnim = null;
+        if (ghost.animate) {
+          capAnim = ghost.animate([
+            { transform: 'translate(0px, -2%) scale(1) rotate(0deg)', opacity: 1, offset: 0 },
+            { transform: 'translate(0px, -2%) scale(1.06) rotate(0deg)', opacity: 1, offset: 0.45 },
+            { transform: 'translate(0px, -2%) scale(0.5) rotate(14deg)', opacity: 0 }
+          ], { duration: Math.round(duration * 0.85), easing: 'ease-in' });
+        }
+        (function (g, a) {
+          var cDone = false;
+          var cPart = {
+            anim: a,
+            finish: function () {
+              if (cDone) return;
+              cDone = true;
+              if (g.parentNode) g.parentNode.removeChild(g);
+            }
+          };
+          if (a) a.onfinish = cPart.finish; else cPart.finish();
+          parts.push(cPart);
+        })(ghost, capAnim);
+      }
+    }
+    activeMoveAnims = parts;
   }
 
   /* ---------------- 渲染（幂等） ---------------- */
@@ -1654,6 +1825,7 @@
     state.result = null;
     state.aiThinking = false;
     state.pendingPromo = null;
+    cancelMoveAnimation();
     closeAllOverlaysImmediate();
     applyBoardSize();
     renderAll();
@@ -1733,6 +1905,7 @@
     if (status.over) {
       endGame(status);
       renderAll();
+      animateChessMove(move);
       updateStatus();
       showResultOverlay();
       return;
@@ -1742,6 +1915,7 @@
     if (reps >= 3) {
       endGame({ over: true, result: 'repetition', winner: null, check: status.check });
       renderAll();
+      animateChessMove(move);
       updateStatus();
       showResultOverlay();
       return;
@@ -1750,6 +1924,7 @@
     if (next.turn === AI) {
       state.aiThinking = true;
       renderAll();
+      animateChessMove(move);
       updateStatus();
       clearTimeout(aiTimer);
       aiTimer = setTimeout(function () {
@@ -1762,6 +1937,7 @@
     } else {
       state.aiThinking = false;
       renderAll();
+      animateChessMove(move);
       updateStatus();
     }
   }

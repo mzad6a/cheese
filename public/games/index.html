@@ -299,6 +299,9 @@
     margin: 0 0 12px;
   }
   .filter-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 32px;
     padding: 5px 12px;
     border-radius: 999px;
@@ -307,10 +310,14 @@
     color: #94a3b8;
     font-size: 12.5px;
     font-weight: 600;
+    line-height: 1.2;
     font-family: inherit;
     cursor: pointer;
     transition: all .15s;
   }
+  /* 加载占位里的筛选栏：外观与真实筛选栏一致，仅不可点击 */
+  .game-filters.static { pointer-events: none; }
+  .game-filters.static .filter-btn { cursor: default; }
   .filter-btn:hover { background: rgba(255,255,255,0.1); color: #f1f5f9; }
   .filter-btn.active {
     color: #dbeafe;
@@ -856,6 +863,11 @@
         </div>
         <span class="sk sk-btn"></span>
       </div>
+      <div id="gameFiltersSkeleton" class="game-filters static" role="tablist" aria-label="按游戏筛选房间" aria-hidden="true">
+        <span class="filter-btn active">🎮 全部</span>
+        <span class="filter-btn">⚫ 联机五子棋</span>
+        <span class="filter-btn">♞ 联机国际象棋</span>
+      </div>
       <div class="room-card sk-room">
         <div class="room-top">
           <div class="room-id-wrap">
@@ -1021,7 +1033,7 @@
     {
       id: 'wuziqi-online',
       name: '联机五子棋',
-      icon: '🌐',
+      icon: '⚫',
       desc: '实时对战 · 观战 · 聊天 · 随机执黑/白',
       roomPath: '/games/room/'
     },
