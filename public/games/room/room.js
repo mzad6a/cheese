@@ -14,6 +14,8 @@
   var DEFAULT_GAME = 'wuziqi-online';
   var CHESS_GAME = 'chess-online';
   var CHESS_FILES = 'abcdefgh';
+  // 五子棋：对手刚落完子、轮到自己后的短暂落子锁，避免“想点提醒时对手刚好下完”导致误落子
+  var TURN_LOCK_MS = 500;
   // 与 /games/chess/engine.js 里的 GLYPHS 保持一致（选子/走子时才依赖 window.ChessEngine）
   var CHESS_GLYPHS = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 
@@ -76,6 +78,8 @@
     chessMoveCount: 0,       // 上一次渲染时的 moveCount
     chessRound: 0,           // 上一次渲染时的 round
     chessAnim: null,         // 正在播放的走子动画部件
+    turnLockUntil: 0,        // 五子棋：对手刚下完后，本地禁止落子的截止时间戳
+    turnLockToastAt: 0,      // 本次落子锁是否已经提示过一次
     pendingPromo: null,      // 等待选择升变棋子的走法 { from, to, mode: 'move' | 'remind', kind }
     promoOpen: false,
     chatMap: new Map(),
@@ -399,11 +403,13 @@
     }
     var legalMap = Object.create(null);
     var capMap = Object.create(null);
+    var castleMap = Object.create(null);
     if (S.selected >= 0) {
       for (var k = 0; k < S.legal.length; k++) {
         var m = S.legal[k];
         legalMap[m.to] = true;
         if (m.captured || (m.flags && m.flags.ep)) capMap[m.to] = true;
+        if (m.flags && m.flags.castle) castleMap[m.to] = true;
       }
     }
     var checkSq = -1;
@@ -440,6 +446,7 @@
       el.classList.toggle('selected', S.selected === i);
       el.classList.toggle('legal', !!legalMap[i] && !capMap[i]);
       el.classList.toggle('legal-capture', !!legalMap[i] && !!capMap[i]);
+      el.classList.toggle('legal-castle', !!castleMap[i]);
       el.classList.toggle('last-from', !!(last && last.from === i));
       el.classList.toggle('last-to', !!(last && last.to === i));
       el.classList.toggle('check', checkSq === i);
@@ -1339,6 +1346,17 @@
     var roomGame = msg.room.game === CHESS_GAME ? CHESS_GAME : DEFAULT_GAME;
     S.game = roomGame;
     if (gameParam !== roomGame) { gameParam = roomGame; updateInviteBase(); }
+    // 五子棋：识别“对手刚刚落子、现在轮到自己”，开启短暂的本地落子锁（防止原本想点提醒却误落子）
+    var myC = colorOf(newRole);
+    var prevSameRound = !!(prev && prev.id === msg.room.id && (Number(prev.round) || 1) === (Number(msg.room.round) || 1));
+    if (roomGame !== CHESS_GAME && myC && prevSameRound &&
+        prev.status === 'playing' && msg.room.status === 'playing' &&
+        Number(prev.turn) !== myC && Number(msg.room.turn) === myC &&
+        (Number(msg.room.moveCount) || 0) === (Number(prev.moveCount) || 0) + 1) {
+      S.turnLockUntil = Date.now() + TURN_LOCK_MS;
+    } else if (!prevSameRound || msg.room.status !== 'playing') {
+      S.turnLockUntil = 0;
+    }
     // 是否游客以服务端下发为准（游客只能查看和观战，不能聊天）
     S.guest = !!(msg.you && msg.you.guest);
     if (S.guest) S.me = null;
@@ -1726,6 +1744,15 @@
     }
     if (!my) { showToast(spectatorDenyText()); return; }
     if (!S.wsOpen || !S.ws || S.ws.readyState !== 1) { showToast('连接已断开，正在重连，请稍候'); return; }
+
+    // 对手刚落完子后的极短保护期：忽略这次点击，避免“点提醒”刚好撞上对手落子而误下
+    if (room.turn === my && Date.now() < S.turnLockUntil) {
+      if (S.turnLockToastAt !== S.turnLockUntil) {
+        S.turnLockToastAt = S.turnLockUntil;
+        showToast('对手刚下完，稍等片刻再落子');
+      }
+      return;
+    }
 
     var idx = r * SIZE + c;
     if (room.board[idx] !== 0) return;

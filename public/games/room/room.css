@@ -654,6 +654,21 @@ body {
   z-index: 3;
   animation: chessRingIn 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
+/* 王车易位落点：比普通黑点更大、翠绿发光并闪烁，两个易位方向都容易辨认 */
+.board.chess .cell.legal-castle::before {
+  width: 44%;
+  height: 44%;
+  left: 28%;
+  top: 28%;
+  background: radial-gradient(circle at 35% 30%, #ecfdf5 0%, #6ee7b7 38%, #10b981 100%);
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.38), 0 0 14px 3px rgba(52, 211, 153, 0.9);
+  animation: chessCastleBlink 0.9s ease-in-out infinite;
+}
+@keyframes chessCastleBlink {
+  0%, 100% { transform: scale(0.9); opacity: 0.72; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25), 0 0 8px 1px rgba(52, 211, 153, 0.55); }
+  50% { transform: scale(1.14); opacity: 1; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.42), 0 0 18px 5px rgba(52, 211, 153, 0.95); }
+}
 @keyframes chessHighlightIn {
   from { opacity: 0; }
   to { opacity: 1; }
