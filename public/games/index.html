@@ -967,6 +967,18 @@
         <div class="desc">人机对战</div>
       </a>
 
+      <a href="/games/chess/" class="card available">
+        <div class="icon">♞</div>
+        <div class="name">单机国际象棋</div>
+        <div class="desc">人机对弈</div>
+      </a>
+
+      <a href="/games/zhaoci/" class="card available">
+        <div class="icon">🔤</div>
+        <div class="name">英语找词</div>
+        <div class="desc">圈出隐藏的英语单词</div>
+      </a>
+
       <div class="card disabled">
         <div class="icon">🔢</div>
         <div class="name">2048</div>
@@ -1011,6 +1023,13 @@
       name: '联机五子棋',
       icon: '🌐',
       desc: '实时对战 · 观战 · 聊天 · 随机执黑/白',
+      roomPath: '/games/room/'
+    },
+    {
+      id: 'chess-online',
+      name: '联机国际象棋',
+      icon: '♞',
+      desc: '实时对战 · 观战 · 聊天 · 白方先行',
       roomPath: '/games/room/'
     }
   ];
@@ -1254,10 +1273,17 @@
     renderRooms();
   });
 
+  // 房间链接：默认游戏（五子棋）保持旧链接格式；其他联机游戏在链接里带上 game 参数，便于创建/邀请时识别
+  function roomBaseUrl(game, id) {
+    var url = game.roomPath + '?id=' + encodeURIComponent(String(id || ''));
+    if (game.id !== DEFAULT_GAME_ID) url += '&game=' + encodeURIComponent(game.id);
+    return url;
+  }
+
   function roomActions(room) {
     var game = gameOf(room);
     var id = encodeURIComponent(String(room.id || ''));
-    var base = game.roomPath + '?id=' + id;
+    var base = roomBaseUrl(game, room.id);
     var actions = [];
 
     // 未登录只能查看房间和观战，不能加入对局
@@ -1293,6 +1319,12 @@
     return actions;
   }
 
+  // 先后手文案：国际象棋白方先行，五子棋黑方先手
+  function sideSubLabel(room, side) {
+    if (room && room.game === 'chess-online') return side === 'white' ? '白方 · 先手' : '黑方 · 后手';
+    return side === 'black' ? '黑方 · 先手' : '白方 · 后手';
+  }
+
   function buildPlayerBlock(side, p, room) {
     var cls = 'player ' + side;
     if (!p) cls += ' vacant';
@@ -1321,7 +1353,7 @@
       }
       meta.appendChild(nameLine);
 
-      var subText = side === 'black' ? '黑方 · 先手' : '白方 · 后手';
+      var subText = sideSubLabel(room, side);
       var subCls = 'player-sub';
       if (p.leftAfterFinish) {
         subCls += ' warn';
@@ -1335,7 +1367,7 @@
       meta.appendChild(WZQ.el('div', subCls, subText));
     } else {
       meta.appendChild(WZQ.el('div', 'player-name muted', '等待玩家加入…'));
-      meta.appendChild(WZQ.el('div', 'player-sub', side === 'black' ? '黑方 · 先手' : '白方 · 后手'));
+      meta.appendChild(WZQ.el('div', 'player-sub', sideSubLabel(room, side)));
     }
     wrap.appendChild(meta);
     return wrap;
@@ -1356,7 +1388,7 @@
     idWrap.appendChild(WZQ.el('span', 'room-id', id));
     var copyBtn = WZQ.el('button', 'copy-btn', '📋 复制邀请');
     copyBtn.type = 'button';
-    copyBtn.dataset.copyUrl = window.location.origin + game.roomPath + '?id=' + encodeURIComponent(id);
+    copyBtn.dataset.copyUrl = window.location.origin + roomBaseUrl(game, id);
     copyBtn.title = '复制邀请链接';
     idWrap.appendChild(copyBtn);
     top.appendChild(idWrap);
@@ -1523,7 +1555,11 @@
     setCreateBusy(false);
     renderGameOptions();
     pickerOverlayEl.classList.remove('hidden');
-    try { pickerConfirmEl.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    // 有多个游戏时先把焦点放到第一个游戏选项，选中后再把焦点移到确认按钮（禁用的按钮无法获得焦点）
+    try {
+      var focusEl = selectedGameId ? pickerConfirmEl : gameOptionsEl.querySelector('.game-option');
+      (focusEl || pickerConfirmEl).focus({ preventScroll: true });
+    } catch (e) { /* ignore */ }
   }
 
   // immediate 为 true 时直接关闭（例如登录失效切回游客态）；否则播放关闭动画
@@ -1707,7 +1743,7 @@
       if (game && /^\d{6}$/.test(roomId)) {
         pageLeaving = true;
         closeSocket();
-        window.location.href = game.roomPath + '?id=' + encodeURIComponent(roomId) + '&create=1';
+        window.location.href = roomBaseUrl(game, roomId) + '&create=1';
       } else {
         showCreateFailure('创建失败：房间信息异常，请重试');
       }

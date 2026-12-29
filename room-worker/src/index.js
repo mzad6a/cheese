@@ -8,12 +8,16 @@ import {
   createEmptyBoard, cellIndex, coordLabel, roleLabel,
   checkWin, isBoardFull, sanitizeChatText, CHAT_HISTORY_MAX
 } from './game.js';
+import ChessEngine from './chess-engine.js';
 
 /* ---------------- 规则常量 ---------------- */
 
 const ROOM_ID_RE = /^\d{6}$/;
 const DEFAULT_GAME = 'wuziqi-online';
-const ONLINE_GAMES = new Set([DEFAULT_GAME]); // 统一大厅当前支持创建房间的联机游戏
+const CHESS_GAME = 'chess-online';
+const ONLINE_GAMES = new Set([DEFAULT_GAME, CHESS_GAME]); // 统一大厅当前支持创建房间的联机游戏
+const CHESS_MAX_MOVES_KEPT = 60;            // 仅保留最近若干步棋谱用于展示
+const CHESS_MAX_REP_KEYS = 300;             // 局面重复检测保留的最近局面数
 const DISCONNECT_GRACE_MS = 30 * 1000;      // 掉线后保留座位 30 秒
 const REMIND_TTL_MS = 10 * 1000;            // 提醒标记保留 10 秒
 const REMIND_COOLDOWN_MS = 2 * 1000;        // 同一玩家提醒间隔
@@ -177,11 +181,85 @@ function pushSystem(state, text, now) {
   }
 }
 
-function createWaitingState(roomId, hostProfile, now) {
+// 校验并归一化创建房间时传入的游戏标识；空值按默认游戏（五子棋）处理，未知游戏返回 ''
+function normalizeGame(raw) {
+  if (raw === undefined || raw === null || raw === '') return DEFAULT_GAME;
+  const game = String(raw);
+  return ONLINE_GAMES.has(game) ? game : '';
+}
+
+function firstTurnOf(game) {
+  // 五子棋黑方（1）先手；国际象棋白方（2）先行（房间内用 BLACK=1 / WHITE=2 表示黑白方）
+  return game === CHESS_GAME ? WHITE : BLACK;
+}
+
+function firstMoveText(game) {
+  return game === CHESS_GAME ? '白方先行。' : '黑方先手。';
+}
+
+/* 把房间的棋盘/回合/棋谱等重置为一盘全新的棋（不修改 game/status/round/players/chat） */
+function applyFreshBoard(s) {
+  s.moveCount = 0;
+  s.lastMove = null;
+  s.winLine = [];
+  s.result = null;
+  s.reminder = null;
+  s.rematch = { black: false, white: false };
+  s.cooldown = {};
+  s.moves = [];
+  s.check = false;
+  if (s.game === CHESS_GAME) {
+    const init = ChessEngine.initialState();
+    s.board = init.board;
+    s.turn = firstTurnOf(CHESS_GAME);
+    s.chess = {
+      castling: { ...init.castling },
+      ep: init.ep,
+      halfmove: init.halfmove,
+      fullmove: init.fullmove,
+      rep: [ChessEngine.positionKey(init)]
+    };
+  } else {
+    s.board = createEmptyBoard();
+    s.turn = firstTurnOf(DEFAULT_GAME);
+    s.chess = null;
+  }
+}
+
+// 用房间状态还原出国际象棋引擎的局面对象
+function chessStateOf(s) {
+  const c = s.chess || {};
+  const castling = c.castling || {};
+  return {
+    board: s.board.slice(),
+    turn: s.turn === WHITE ? 'w' : 'b',
+    castling: { wk: !!castling.wk, wq: !!castling.wq, bk: !!castling.bk, bq: !!castling.bq },
+    ep: typeof c.ep === 'number' ? c.ep : -1,
+    halfmove: c.halfmove || 0,
+    fullmove: c.fullmove || 1
+  };
+}
+
+function chessNotation(move, status) {
+  const f = move.flags || {};
+  let text;
+  if (f.castle === 'K') text = 'O-O';
+  else if (f.castle === 'Q') text = 'O-O-O';
+  else {
+    text = ChessEngine.sqToAlg(move.from) + (move.captured ? 'x' : '-') + ChessEngine.sqToAlg(move.to);
+    if (move.promotion) text += '=' + String(move.promotion).toUpperCase();
+  }
+  if (status && status.over && status.result === 'checkmate') text += '#';
+  else if (status && status.check) text += '+';
+  return text;
+}
+
+function createWaitingState(roomId, hostProfile, now, rawGame) {
+  const game = normalizeGame(rawGame) || DEFAULT_GAME;
   const hostStartsBlack = crypto.getRandomValues(new Uint32Array(1))[0] % 2 === 0;
   const state = {
     id: roomId,
-    game: DEFAULT_GAME,
+    game,
     status: 'waiting',
     round: 1,
     createdAt: now,
@@ -190,25 +268,21 @@ function createWaitingState(roomId, hostProfile, now) {
     players: hostStartsBlack
       ? { black: makePlayer(hostProfile, true), white: null }
       : { black: null, white: makePlayer(hostProfile, true) },
-    board: createEmptyBoard(),
-    turn: BLACK,
-    moveCount: 0,
-    lastMove: null,
-    winLine: [],
-    result: null,
-    reminder: null,
-    rematch: { black: false, white: false },
     chat: [],
     chatSeq: 0,
-    cooldown: {},
     rate: {}
   };
+  applyFreshBoard(state);
   pushSystem(state, `房间已创建，等待${hostStartsBlack ? '白方' : '黑方'}加入。把房间号或邀请链接发给好友吧！`, now);
   return state;
 }
 
 function validCoord(r, c) {
   return Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE;
+}
+
+function validSquare(idx) {
+  return Number.isInteger(idx) && idx >= 0 && idx < 64;
 }
 
 /* ---------------- 大厅 Durable Object ---------------- */
@@ -495,7 +569,9 @@ export class WuziqiRoom extends DurableObject {
       if (!wantCreate) return reject('ROOM_NOT_FOUND', '房间不存在或已解散');
       // 未登录访客不能创建房间
       if (guest) return reject('LOGIN_REQUIRED', '登录后才能创建房间');
-      this.state = createWaitingState(roomId, profile, now);
+      const wantGame = normalizeGame(url.searchParams.get('game'));
+      if (!wantGame) return reject('UNSUPPORTED_GAME', '暂不支持创建该联机游戏房间');
+      this.state = createWaitingState(roomId, profile, now, wantGame);
       createdNow = true;
     } else if (wantCreate && !guest) {
       // 房主刷新页面时 URL 里可能还带着 create=1，只要房主本人就按重连处理；房主可能执黑或执白
@@ -536,15 +612,15 @@ export class WuziqiRoom extends DurableObject {
           // 房主掉线等待重连期间不接受新玩家入座，避免开局后一方立刻因超时判负
           return reject('HOST_OFFLINE', '房主暂时掉线，请稍后再加入或先观战');
         }
+        applyFreshBoard(state);
         state.players[joinKey] = makePlayer(profile, true);
         state.status = 'playing';
         state.startedAt = now;
-        state.turn = BLACK;
         state.round = state.round || 1;
         color = joinKey === 'black' ? BLACK : WHITE;
         joinedAsWhite = joinKey === 'white';
         stateChanged = true;
-        pushSystem(state, `${profile.nickname} 加入房间，对局开始！黑方先手。`, now);
+        pushSystem(state, `${profile.nickname} 加入房间，对局开始！${firstMoveText(state.game)}`, now);
       }
     } else if (!color) {
       // 观战者：未登录访客只能观战且不写入系统消息，避免刷屏；登录用户首次进入仍提示“进入观战”
@@ -728,6 +804,20 @@ export class WuziqiRoom extends DurableObject {
       result: s.result ? { ...s.result } : null,
       reminder: s.reminder ? { ...s.reminder } : null,
       rematch: { black: !!(s.rematch && s.rematch.black), white: !!(s.rematch && s.rematch.white) },
+      moves: Array.isArray(s.moves) ? s.moves : [],
+      check: !!s.check,
+      // 国际象棋额外状态（五子棋房间为 null）；rep（重复局面键）只留在服务端不公开
+      chess: s.game === CHESS_GAME && s.chess ? {
+        castling: {
+          wk: !!(s.chess.castling && s.chess.castling.wk),
+          wq: !!(s.chess.castling && s.chess.castling.wq),
+          bk: !!(s.chess.castling && s.chess.castling.bk),
+          bq: !!(s.chess.castling && s.chess.castling.bq)
+        },
+        ep: typeof s.chess.ep === 'number' ? s.chess.ep : -1,
+        halfmove: s.chess.halfmove || 0,
+        fullmove: s.chess.fullmove || 1
+      } : null,
       chat: s.chat,
       spectatorCount: this.countSpectators()
     };
@@ -801,8 +891,9 @@ export class WuziqiRoom extends DurableObject {
     const s = this.state;
     if (!s || s.status !== 'playing') return this.sendError(ws, 'GAME_NOT_PLAYING', '对局尚未开始或已经结束');
     const color = this.colorForAtt(att);
-    if (!color) return this.sendError(ws, 'NOT_A_PLAYER', '观战者不能落子');
-    if (s.turn !== color) return this.sendError(ws, 'NOT_YOUR_TURN', '还没轮到你落子');
+    if (!color) return this.sendError(ws, 'NOT_A_PLAYER', s.game === CHESS_GAME ? '观战者不能走棋' : '观战者不能落子');
+    if (s.turn !== color) return this.sendError(ws, 'NOT_YOUR_TURN', s.game === CHESS_GAME ? '还没轮到你走棋' : '还没轮到你落子');
+    if (s.game === CHESS_GAME) return this.handleChessMove(ws, att, msg, now, color);
 
     const r = Number(msg.r);
     const c = Number(msg.c);
@@ -839,12 +930,121 @@ export class WuziqiRoom extends DurableObject {
     await this.scheduleAlarm();
   }
 
+  /* 国际象棋走棋：服务端用引擎做权威裁判，处理将军/将死/逼和/50 回合/三次重复 */
+  async handleChessMove(ws, att, msg, now, color) {
+    const s = this.state;
+    const res = ChessEngine.validateMove(chessStateOf(s), Number(msg.from), Number(msg.to), msg.promotion);
+    if (!res.ok) return this.sendError(ws, res.code, res.message);
+
+    const move = res.move;
+    const next = res.next;
+    const status = ChessEngine.gameStatus(next);
+    s.board = next.board;
+    s.turn = next.turn === 'w' ? WHITE : BLACK;
+    s.check = !!status.check;
+
+    const prevRep = s.chess && Array.isArray(s.chess.rep) ? s.chess.rep : [];
+    const rep = prevRep.slice(-(CHESS_MAX_REP_KEYS - 1));
+    const repKey = ChessEngine.positionKey(next);
+    rep.push(repKey);
+    const repetitions = rep.filter(k => k === repKey).length;
+    s.chess = {
+      castling: { ...next.castling },
+      ep: next.ep,
+      halfmove: next.halfmove,
+      fullmove: next.fullmove,
+      rep
+    };
+
+    s.moveCount = (s.moveCount || 0) + 1;
+    const notation = chessNotation(move, status);
+    s.lastMove = {
+      from: move.from,
+      to: move.to,
+      piece: move.piece,
+      captured: move.captured || '',
+      promotion: move.promotion || '',
+      castle: (move.flags && move.flags.castle) || '',
+      ep: !!(move.flags && move.flags.ep),
+      color,
+      notation,
+      seq: s.moveCount
+    };
+    s.moves = (Array.isArray(s.moves) ? s.moves : []).concat(notation).slice(-CHESS_MAX_MOVES_KEPT);
+    s.reminder = null;
+
+    const me = s.players[color === BLACK ? 'black' : 'white'];
+    if (status.over || repetitions >= 3) {
+      let reason = status.over ? status.result : 'repetition';
+      let winnerColor = 0;
+      let message = '';
+      if (reason === 'checkmate') {
+        winnerColor = status.winner === 'w' ? WHITE : BLACK;
+        message = `${roleLabel(winnerColor)} ${me.nickname} 将死对手，获得胜利！`;
+      } else if (reason === 'stalemate') {
+        message = '逼和！轮到走棋的一方无子可动，本局平局！';
+      } else if (reason === 'fifty') {
+        message = '50 回合内双方都没有吃子或移动兵，本局平局！';
+      } else if (reason === 'material') {
+        message = '双方剩余子力不足以将杀，本局平局！';
+      } else if (reason === 'repetition') {
+        message = '同一局面出现三次，本局平局！';
+      } else {
+        reason = 'draw';
+        message = '本局平局！';
+      }
+      this.finishGame(winnerColor, reason, now, message, []);
+      await this.save();
+      this.broadcastState(now);
+      await this.afterFinish(now);
+      return;
+    }
+
+    await this.save();
+    this.broadcastState(now);
+    await this.scheduleAlarm();
+  }
+
+  /* 国际象棋提醒：建议对手走一步合法的棋（from → to） */
+  async handleChessRemind(ws, att, msg, now, color) {
+    const s = this.state;
+    const from = Number(msg.from);
+    const to = Number(msg.to);
+    if (!validSquare(from) || !validSquare(to)) return this.sendError(ws, 'BAD_REMIND', '提醒位置无效');
+    const res = ChessEngine.validateMove(chessStateOf(s), from, to, msg.promotion);
+    if (!res.ok) return this.sendError(ws, 'BAD_REMIND', '只能提醒对手走一步合法的棋');
+    const last = Number((s.cooldown && s.cooldown[color]) || 0);
+    if (now - last < REMIND_COOLDOWN_MS) {
+      const left = Math.max(1, Math.ceil((REMIND_COOLDOWN_MS - (now - last)) / 1000));
+      return this.sendError(ws, 'REMIND_COOLDOWN', `提醒太频繁，请 ${left} 秒后再试`);
+    }
+    s.cooldown = s.cooldown || {};
+    s.cooldown[color] = now;
+    s.reminder = {
+      fromColor: color,
+      from: res.move.from,
+      to: res.move.to,
+      promotion: res.move.promotion || '',
+      createdAt: now,
+      expiresAt: now + REMIND_TTL_MS
+    };
+    const me = s.players[color === BLACK ? 'black' : 'white'];
+    const moveText = res.move.flags && res.move.flags.castle === 'K' ? 'O-O'
+      : res.move.flags && res.move.flags.castle === 'Q' ? 'O-O-O'
+      : ChessEngine.sqToAlg(res.move.from) + '-' + ChessEngine.sqToAlg(res.move.to);
+    pushSystem(s, `${roleLabel(color)} ${me.nickname} 提醒对手：建议走 ${moveText}`, now);
+    await this.save();
+    this.broadcastState(now);
+    await this.scheduleAlarm();
+  }
+
   async handleRemind(ws, att, msg, now) {
     const s = this.state;
     if (!s || s.status !== 'playing') return this.sendError(ws, 'GAME_NOT_PLAYING', '对局尚未开始或已经结束');
     const color = this.colorForAtt(att);
     if (!color) return this.sendError(ws, 'SPECTATOR_CANNOT_REMIND', '观战者不能落子或提醒');
-    if (s.turn === color) return this.sendError(ws, 'IT_IS_YOUR_TURN', '现在是你的回合，请直接落子');
+    if (s.turn === color) return this.sendError(ws, 'IT_IS_YOUR_TURN', s.game === CHESS_GAME ? '现在是你的回合，请直接走棋' : '现在是你的回合，请直接落子');
+    if (s.game === CHESS_GAME) return this.handleChessRemind(ws, att, msg, now, color);
 
     const r = Number(msg.r);
     const c = Number(msg.c);
@@ -953,15 +1153,7 @@ export class WuziqiRoom extends DurableObject {
       s.players.white = oldBlack;
       s.round = (s.round || 1) + 1;
       s.status = 'playing';
-      s.board = createEmptyBoard();
-      s.turn = BLACK;
-      s.moveCount = 0;
-      s.lastMove = null;
-      s.winLine = [];
-      s.result = null;
-      s.reminder = null;
-      s.rematch = { black: false, white: false };
-      s.cooldown = {};
+      applyFreshBoard(s);
       s.startedAt = now;
       s.finishedAt = null;
 
@@ -977,7 +1169,10 @@ export class WuziqiRoom extends DurableObject {
           p.deadline = null;
         }
       }
-      pushSystem(s, `双方同意再来一局！交换黑白后第 ${s.round} 局开始，${s.players.black.nickname} 执黑先手。`, now);
+      const firstText = s.game === CHESS_GAME
+        ? `${s.players.white.nickname} 执白先行。`
+        : `${s.players.black.nickname} 执黑先手。`;
+      pushSystem(s, `双方同意再来一局！交换黑白后第 ${s.round} 局开始，${firstText}`, now);
       await this.save();
       this.broadcastState(now);
       await this.syncLobby();
@@ -996,15 +1191,7 @@ export class WuziqiRoom extends DurableObject {
     s.createdAt = s.createdAt || now;
     s.startedAt = null;
     s.finishedAt = null;
-    s.board = createEmptyBoard();
-    s.turn = BLACK;
-    s.moveCount = 0;
-    s.lastMove = null;
-    s.winLine = [];
-    s.result = null;
-    s.reminder = null;
-    s.rematch = { black: false, white: false };
-    s.cooldown = {};
+    applyFreshBoard(s);
     s.players[remainingKey].connected = true;
     s.players[remainingKey].leftAfterFinish = false;
     s.players[remainingKey].disconnectedAt = null;

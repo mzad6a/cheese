@@ -1,4 +1,5 @@
-/* 联机五子棋房间页逻辑（同源 WebSocket → Pages Function → 房间 Durable Object） */
+/* 联机棋类房间页逻辑（同源 WebSocket → Pages Function → 房间 Durable Object）
+ * 同一个房间页同时支持「联机五子棋」（wuziqi-online，默认）和「联机国际象棋」（chess-online）。 */
 (function () {
   'use strict';
 
@@ -10,6 +11,11 @@
   var CHAT_MAX = 100;
   var CHAT_KEEP = 50;
   var PING_INTERVAL = 12000;
+  var DEFAULT_GAME = 'wuziqi-online';
+  var CHESS_GAME = 'chess-online';
+  var CHESS_FILES = 'abcdefgh';
+  // 与 /games/chess/engine.js 里的 GLYPHS 保持一致（选子/走子时才依赖 window.ChessEngine）
+  var CHESS_GLYPHS = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 
   function $(id) { return document.getElementById(id); }
 
@@ -18,7 +24,21 @@
   var roomId = String(params.get('id') || '').trim();
   var wantCreate = params.get('create') === '1';
   var wantSpectate = params.get('spectate') === '1';
-  var inviteBase = window.location.origin + '/games/room/?id=' + encodeURIComponent(roomId);
+  // 创建房间时传入的游戏标识；进入房间后以服务端下发的 room.game 为准
+  var gameParam = String(params.get('game') || '').trim();
+  var inviteBase = '';
+
+  function roomUrl(id, extra) {
+    var u = '/games/room/?id=' + encodeURIComponent(id);
+    if (gameParam && gameParam !== DEFAULT_GAME) u += '&game=' + encodeURIComponent(gameParam);
+    if (extra) u += extra;
+    return u;
+  }
+
+  function updateInviteBase() {
+    inviteBase = window.location.origin + roomUrl(roomId);
+  }
+  updateInviteBase();
 
   /* ---------------- 全局状态 ---------------- */
   var S = {
@@ -39,11 +59,21 @@
     pageLeaving: false,      // 即将跳转（大厅 / 登录），不再重连
     ended: false,            // 收到 fatal / closed 后终止
     gateState: null,
+    game: '',                // 以服务端下发的 room.game 为准：wuziqi-online / chess-online
+    boardBuilt: '',          // 当前棋盘 DOM 对应的游戏
     cells: [],
     winSet: Object.create(null),
     remindCellEl: null,
+    remindCellEls: [],
     remindMarkerKey: '',
     remindBarKey: '',
+    // 国际象棋本地交互状态
+    selected: -1,            // 当前选中的格子下标（0..63，r*8+c）
+    legal: [],               // 已选中棋子的合法走法
+    selKey: '',              // 选择时的局面键；局面变化后自动清除选择
+    chessBoardKey: '',       // 当前局面的键（回合/步数/局数/状态）
+    pendingPromo: null,      // 等待选择升变棋子的走法 { from, to, mode: 'move' | 'remind', kind }
+    promoOpen: false,
     chatMap: new Map(),
     chatScrolledOnce: false,
     pendingChat: null,
@@ -77,13 +107,14 @@
   var boardWrapEl = $('boardWrap'), boardEl = $('board');
   var reconnectOverlayEl = $('reconnectOverlay'), reconnectTextEl = $('reconnectText'), reconnectSubEl = $('reconnectSub');
   var remindBarEl = $('remindBar');
-  var waitBoxEl = $('waitBox'), waitCodeEl = $('waitCode'), waitCopyBtnEl = $('waitCopyBtn');
+  var waitBoxEl = $('waitBox'), waitCodeEl = $('waitCode'), waitCopyBtnEl = $('waitCopyBtn'), waitTipEl = $('waitTip');
   var roomIdTextEl = $('roomIdText'), copyInviteBtnEl = $('copyInviteBtn');
   var chipRoleEl = $('chipRole'), chipRoundEl = $('chipRound'), chipSpecEl = $('chipSpec');
   var chatListEl = $('chatList'), chatErrorEl = $('chatError'), chatFormEl = $('chatForm'), chatInputEl = $('chatInput'), chatSendEl = $('chatSend'), chatCountEl = $('chatCount'), chatHintEl = $('chatHint');
   var chatLoginEl = $('chatLogin'), chatLoginBtnEl = $('chatLoginBtn');
   var resultOverlayEl = $('resultOverlay'), resultEmojiEl = $('resultEmoji'), resultTitleEl = $('resultTitle'), resultDescEl = $('resultDesc'), resultRematchEl = $('resultRematch'), rematchBtnEl = $('rematchBtn'), resultCloseBtnEl = $('resultCloseBtn'), resultLeaveBtnEl = $('resultLeaveBtn');
   var confirmOverlayEl = $('confirmOverlay'), confirmTitleEl = $('confirmTitle'), confirmDescEl = $('confirmDesc'), confirmCancelEl = $('confirmCancel'), confirmOkEl = $('confirmOk');
+  var promoOverlayEl = $('promoOverlay'), promoChoicesEl = $('promoChoices'), promoCancelEl = $('promoCancel');
   var toastEl = $('toast');
 
   /* ---------------- 小工具 ---------------- */
@@ -104,8 +135,15 @@
   function myColor() { return colorOf(S.role); }
   function roleName(role) { return role === 'black' ? '黑方' : role === 'white' ? '白方' : '观战'; }
   function toLocal(ts) { return Number(ts) - S.serverOffset; }
+  function isChess() { return S.game === CHESS_GAME; }
+  function gameTitle() { return isChess() ? '联机国际象棋' : '联机五子棋'; }
   function reasonText(reason) {
     if (reason === 'five') return '五连获胜';
+    if (reason === 'checkmate') return '将死';
+    if (reason === 'stalemate') return '逼和';
+    if (reason === 'fifty') return '50 回合和棋';
+    if (reason === 'material') return '子力不足和棋';
+    if (reason === 'repetition') return '三次重复和棋';
     if (reason === 'draw') return '平局';
     if (reason === 'resign') return '认输';
     if (reason === 'timeout') return '掉线超时';
@@ -115,8 +153,27 @@
     if (!deadline) return 0;
     return Math.max(0, Math.ceil((toLocal(deadline) - now) / 1000));
   }
-  function cleanUrl() { return window.location.pathname + '?id=' + encodeURIComponent(roomId); }
+  function cleanUrl() { return roomUrl(roomId); }
   function inviteUrl() { return inviteBase; }
+  function turnColorOf(turn) { return turn === 2 ? 'w' : 'b'; }
+  function chessSqLabel(idx) {
+    var i = Number(idx);
+    if (!isFinite(i) || i < 0 || i > 63) return '';
+    return CHESS_FILES.charAt(i & 7) + String(8 - (i >> 3));
+  }
+  // 把房间状态还原成国际象棋引擎使用的局面对象
+  function chessStateOf(room) {
+    var c = (room && room.chess) || {};
+    var castling = c.castling || {};
+    return {
+      board: Array.isArray(room && room.board) ? room.board.slice() : [],
+      turn: turnColorOf(room && room.turn),
+      castling: { wk: !!castling.wk, wq: !!castling.wq, bk: !!castling.bk, bq: !!castling.bq },
+      ep: typeof c.ep === 'number' ? c.ep : -1,
+      halfmove: c.halfmove || 0,
+      fullmove: c.fullmove || 1
+    };
+  }
 
   /* ---------------- 棋盘尺寸 / DOM ---------------- */
   function isStar(r, c) {
@@ -127,6 +184,11 @@
     if (!boardWrapEl) return 20;
     var cs = window.getComputedStyle(boardWrapEl);
     var inner = boardWrapEl.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+    if (isChess()) {
+      // 国际象棋棋盘固定 6px 内边距，8 列
+      var csize = Math.floor((inner - 12) / 8);
+      return Math.max(24, Math.min(csize, 72));
+    }
     var size = Math.floor(inner / (SIZE + 1));
     return Math.max(15, Math.min(size, 34));
   }
@@ -141,13 +203,37 @@
     boardEl.innerHTML = '';
     var frag = document.createDocumentFragment();
     S.cells = [];
-    for (var r = 0; r < SIZE; r++) {
-      for (var c = 0; c < SIZE; c++) {
+    var chess = isChess();
+    var n = chess ? 8 : SIZE;
+    boardEl.classList.toggle('chess', chess);
+    boardEl.setAttribute('aria-label', chess ? '国际象棋棋盘' : '五子棋棋盘');
+    S.boardBuilt = chess ? CHESS_GAME : DEFAULT_GAME;
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
         var el = document.createElement('div');
-        el.className = 'cell' + (isStar(r, c) ? ' star' : '');
         el.dataset.r = r;
         el.dataset.c = c;
         el.setAttribute('role', 'gridcell');
+        if (chess) {
+          el.className = 'cell ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+          el.setAttribute('aria-label', CHESS_FILES.charAt(c) + String(8 - r));
+          if (r === 7) {
+            var cf = document.createElement('span');
+            cf.className = 'coord coord-file';
+            cf.textContent = CHESS_FILES.charAt(c);
+            cf.setAttribute('aria-hidden', 'true');
+            el.appendChild(cf);
+          }
+          if (c === 0) {
+            var cr = document.createElement('span');
+            cr.className = 'coord coord-rank';
+            cr.textContent = String(8 - r);
+            cr.setAttribute('aria-hidden', 'true');
+            el.appendChild(cr);
+          }
+        } else {
+          el.className = 'cell' + (isStar(r, c) ? ' star' : '');
+        }
         frag.appendChild(el);
         S.cells.push(el);
       }
@@ -155,8 +241,79 @@
     boardEl.appendChild(frag);
   }
 
+  // 保证棋盘 DOM 与当前房间的游戏一致（初始化时默认按五子棋建，首个 state 到达后若是象棋则重建）
+  function ensureBoardDom() {
+    var want = isChess() ? CHESS_GAME : DEFAULT_GAME;
+    var wantLen = isChess() ? 64 : SIZE * SIZE;
+    if (S.boardBuilt === want && S.cells.length === wantLen) return;
+    clearRemindMarker();
+    buildBoardDom();
+  }
+
+  function clearChessSelection() {
+    S.selected = -1;
+    S.legal = [];
+    S.selKey = '';
+  }
+
+  /* 国际象棋幂等渲染：棋子、选中高亮、合法落点、最近一步、将军红框 */
+  function renderChessBoard() {
+    var room = S.room;
+    if (!room) return;
+    var board = Array.isArray(room.board) ? room.board : [];
+    var last = room.lastMove;
+    var legalMap = Object.create(null);
+    var capMap = Object.create(null);
+    if (S.selected >= 0) {
+      for (var k = 0; k < S.legal.length; k++) {
+        var m = S.legal[k];
+        legalMap[m.to] = true;
+        if (m.captured || (m.flags && m.flags.ep)) capMap[m.to] = true;
+      }
+    }
+    var checkSq = -1;
+    var CE = window.ChessEngine;
+    if (room.check && CE && CE.findKing) {
+      checkSq = CE.findKing(board, turnColorOf(room.turn));
+    }
+    for (var i = 0; i < 64; i++) {
+      var el = S.cells[i];
+      if (!el) continue;
+      var p = board[i] || '';
+      var existing = el.querySelector('.piece');
+      if (!p) {
+        if (existing) existing.remove();
+      } else {
+        var cls = 'piece ' + (p === p.toUpperCase() ? 'white' : 'black');
+        var glyph = CHESS_GLYPHS[p.toLowerCase()] || '';
+        if (existing) {
+          if (existing.__piece !== p) {
+            existing.__piece = p;
+            existing.className = cls;
+            existing.textContent = glyph;
+          }
+        } else {
+          var node = document.createElement('span');
+          node.className = cls;
+          node.__piece = p;
+          node.textContent = glyph;
+          node.setAttribute('aria-hidden', 'true');
+          el.appendChild(node);
+        }
+      }
+      el.classList.toggle('occupied', !!p);
+      el.classList.toggle('selected', S.selected === i);
+      el.classList.toggle('legal', !!legalMap[i] && !capMap[i]);
+      el.classList.toggle('legal-capture', !!legalMap[i] && !!capMap[i]);
+      el.classList.toggle('last-from', !!(last && last.from === i));
+      el.classList.toggle('last-to', !!(last && last.to === i));
+      el.classList.toggle('check', checkSq === i);
+    }
+  }
+
   /* 幂等渲染：已有同色棋子只更新 class，避免动画重播；保留提醒标记节点 */
   function renderBoard() {
+    if (isChess()) { renderChessBoard(); return; }
     var room = S.room;
     if (!room) return;
     var board = room.board || [];
@@ -232,10 +389,17 @@
     });
   }
 
+  function sideRoleLabel(side) {
+    // 国际象棋白方先行、黑方后手；五子棋黑方先手、白方后手
+    if (isChess()) return side === 'white' ? '白方 · 先手' : '黑方 · 后手';
+    return side === 'black' ? '黑方 · 先手' : '白方 · 后手';
+  }
+
   function sideSub(side, p, now) {
     var room = S.room;
-    if (!p) return { text: side === 'black' ? '黑方 · 先手' : '白方 · 后手', cls: '' };
-    var base = S.role === side ? ('你 · ' + (side === 'black' ? '执黑先手' : '执白后手')) : (side === 'black' ? '黑方 · 先手' : '白方 · 后手');
+    if (!p) return { text: sideRoleLabel(side), cls: '' };
+    var selfLabel = isChess() ? (side === 'white' ? '执白先行' : '执黑后手') : (side === 'black' ? '执黑先手' : '执白后手');
+    var base = S.role === side ? ('你 · ' + selfLabel) : sideRoleLabel(side);
     if (room.status === 'finished') {
       return { text: base + (p.leftAfterFinish ? ' · 已退出' : ''), cls: p.leftAfterFinish ? 'warn' : '' };
     }
@@ -267,8 +431,9 @@
   function renderInfo() {
     var room = S.room;
     if (!room) return;
-    setText(pageTitleEl, '联机五子棋 · ' + room.id);
-    document.title = '房间 ' + room.id + ' · 联机五子棋';
+    var title = gameTitle();
+    setText(pageTitleEl, title + ' · ' + room.id);
+    document.title = '房间 ' + room.id + ' · ' + title;
     setText(roomIdTextEl, room.id);
     setText(waitCodeEl, room.id);
     setText(roundTagEl, '第 ' + room.round + ' 局');
@@ -279,6 +444,11 @@
     setText(chipRoleEl, roleTxt);
     setClassName(chipRoleEl, roleCls);
     setText(waitCopyBtnEl, '📋 复制邀请链接');
+    if (waitTipEl) {
+      setText(waitTipEl, isChess()
+        ? '白方先行 · 房主随机执黑或执白 · 好友加入后执另一方 · 其他朋友可随时进来观战和聊天'
+        : '房主随机执黑或执白 · 好友加入后执另一方 · 其他朋友可随时进来观战和聊天');
+    }
   }
 
   /* ---------------- 状态栏 ---------------- */
@@ -311,14 +481,25 @@
     if (room.status === 'playing') {
       var turn = room.turn;
       var text, cls;
-      if (my) {
+      var checked = !!room.check;
+      if (isChess()) {
+        if (my) {
+          if (turn === my) { text = checked ? '⚠️ 将军！请应将' : '♟ 轮到你走棋'; cls = 'mine'; }
+          else { text = checked ? '⚠️ 对手被将军了！' : '⏳ 等待对手走棋…'; cls = 'waiting-turn'; }
+        } else {
+          text = '♟ 对局进行中 · 轮到' + (turn === 1 ? '黑方' : '白方') + (checked ? '（将军！）' : '');
+          cls = 'spectating';
+        }
+      } else if (my) {
         if (turn === my) { text = (my === 1 ? '⚫' : '⚪') + ' 轮到你落子'; cls = 'mine'; }
         else { text = (turn === 1 ? '⚫' : '⚪') + ' 等待对手落子…'; cls = 'waiting-turn'; }
       } else {
         text = (turn === 1 ? '⚫' : '⚪') + ' 对局进行中 · 轮到' + (turn === 1 ? '黑方' : '白方');
         cls = 'spectating';
       }
-      var sub = '第 ' + room.round + ' 局 · 已下 ' + (Number(room.moveCount) || 0) + ' 手';
+      var sub = isChess()
+        ? ('第 ' + room.round + ' 局 · 已走 ' + (Number(room.moveCount) || 0) + ' 步' + (room.lastMove && room.lastMove.notation ? ' · 最近 ' + room.lastMove.notation : ''))
+        : ('第 ' + room.round + ' 局 · 已下 ' + (Number(room.moveCount) || 0) + ' 手');
       var subCls = '';
       if (disc) {
         var s2 = remainSec(disc.p.deadline, now);
@@ -336,7 +517,8 @@
       if (win === my) { t = '🎉 你赢了！'; c = 'win'; }
       else { t = '😢 你输了'; c = 'lose'; }
     } else {
-      t = win === 1 ? '⚫ 黑方获胜' : '⚪ 白方获胜';
+      if (isChess()) t = win === 1 ? '♚ 黑方获胜' : '♔ 白方获胜';
+      else t = win === 1 ? '⚫ 黑方获胜' : '⚪ 白方获胜';
       c = 'spectating';
     }
     return { text: t, cls: c, sub: '第 ' + room.round + ' 局结束 · ' + reasonText(res.reason), subCls: '' };
@@ -352,13 +534,26 @@
   }
 
   function clearRemindMarker() {
-    if (S.remindCellEl) {
-      S.remindCellEl.classList.remove('remind-mine', 'remind-theirs');
-      var mark = S.remindCellEl.querySelector('.remind-mark');
+    var list = S.remindCellEls || [];
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      el.classList.remove('remind-mine', 'remind-theirs');
+      var mark = el.querySelector('.remind-mark');
       if (mark) mark.remove();
     }
+    S.remindCellEls = [];
     S.remindCellEl = null;
     S.remindMarkerKey = '';
+  }
+
+  function addRemindMark(el, kind) {
+    if (!el) return;
+    el.classList.add(kind === 'mine' ? 'remind-mine' : 'remind-theirs');
+    var mark = document.createElement('span');
+    mark.className = 'remind-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    el.appendChild(mark);
+    S.remindCellEls.push(el);
   }
 
   function setRemindMarker(r, c, kind) {
@@ -367,12 +562,17 @@
     clearRemindMarker();
     var el = S.cells[r * SIZE + c];
     if (!el) return;
-    el.classList.add(kind === 'mine' ? 'remind-mine' : 'remind-theirs');
-    var mark = document.createElement('span');
-    mark.className = 'remind-mark';
-    mark.setAttribute('aria-hidden', 'true');
-    el.appendChild(mark);
+    addRemindMark(el, kind);
     S.remindCellEl = el;
+    S.remindMarkerKey = key;
+  }
+
+  function setChessRemindMarker(rem, kind) {
+    var key = 'chess:' + rem.from + ',' + rem.to + ',' + kind;
+    if (S.remindMarkerKey === key) return;
+    clearRemindMarker();
+    addRemindMark(S.cells[Number(rem.from)], kind);
+    addRemindMark(S.cells[Number(rem.to)], kind);
     S.remindMarkerKey = key;
   }
 
@@ -387,25 +587,41 @@
       if (S.remindMarkerKey !== '') clearRemindMarker();
       return;
     }
-    var rem = active.rem, coord = WZQ.coordLabel(rem.r, rem.c);
+    var rem = active.rem;
     var sec = Math.max(1, Math.ceil(active.left / 1000));
     var kind, text;
-    if (my && rem.fromColor === my) {
-      kind = 'mine';
-      text = '已提醒对手：' + coord + '（' + sec + ' 秒后消失）';
-    } else if (my) {
-      kind = 'theirs';
-      text = '对手建议你下在 ' + coord + '（' + sec + ' 秒后消失）';
+    if (isChess()) {
+      var mv = chessSqLabel(rem.from) + ' → ' + chessSqLabel(rem.to);
+      if (my && rem.fromColor === my) {
+        kind = 'mine';
+        text = '已提醒对手：建议走 ' + mv + '（' + sec + ' 秒后消失）';
+      } else if (my) {
+        kind = 'theirs';
+        text = '对手建议你走 ' + mv + '（' + sec + ' 秒后消失）';
+      } else {
+        kind = 'spectate';
+        text = (rem.fromColor === 1 ? '黑方' : '白方') + ' 提醒对手：建议走 ' + mv + '（' + sec + ' 秒后消失）';
+      }
     } else {
-      kind = 'spectate';
-      text = (rem.fromColor === 1 ? '黑方' : '白方') + ' 提醒对手：建议下在 ' + coord + '（' + sec + ' 秒后消失）';
+      var coord = WZQ.coordLabel(rem.r, rem.c);
+      if (my && rem.fromColor === my) {
+        kind = 'mine';
+        text = '已提醒对手：' + coord + '（' + sec + ' 秒后消失）';
+      } else if (my) {
+        kind = 'theirs';
+        text = '对手建议你下在 ' + coord + '（' + sec + ' 秒后消失）';
+      } else {
+        kind = 'spectate';
+        text = (rem.fromColor === 1 ? '黑方' : '白方') + ' 提醒对手：建议下在 ' + coord + '（' + sec + ' 秒后消失）';
+      }
     }
     if (S.remindBarKey !== kind + '|' + text) {
       S.remindBarKey = kind + '|' + text;
       remindBarEl.className = 'remind-bar ' + kind;
       remindBarEl.textContent = text;
     }
-    setRemindMarker(rem.r, rem.c, my && rem.fromColor === my ? 'mine' : 'theirs');
+    if (isChess()) setChessRemindMarker(rem, my && rem.fromColor === my ? 'mine' : 'theirs');
+    else setRemindMarker(rem.r, rem.c, my && rem.fromColor === my ? 'mine' : 'theirs');
   }
 
   /* ---------------- 动态刷新（每个 state 与 250ms tick 调用） ---------------- */
@@ -589,7 +805,7 @@
     if (!room || room.status !== 'finished') return;
     var res = room.result || {};
     var win = Number(res.winnerColor) || 0;
-    var reason = res.reason || 'five';
+    var reason = res.reason || (isChess() ? 'draw' : 'five');
     var my = myColor();
     var winSide = win === 1 ? 'black' : 'white';
     var loseSide = win === 1 ? 'white' : 'black';
@@ -608,7 +824,18 @@
       emoji = '🏆';
     }
     var desc;
-    if (win === 0) desc = '棋盘已下满，势均力敌，本局平局。';
+    if (isChess()) {
+      if (win === 0) {
+        if (reason === 'stalemate') desc = '逼和！轮到走棋的一方无子可动，本局平局。';
+        else if (reason === 'fifty') desc = '50 回合内双方都没有吃子或移动兵，本局平局。';
+        else if (reason === 'material') desc = '双方剩余子力不足以将杀，本局平局。';
+        else if (reason === 'repetition') desc = '同一局面出现三次，本局平局。';
+        else desc = '双方握手言和，本局平局。';
+      } else if (reason === 'checkmate') desc = roleName(winSide) + ' ' + winNick + ' 将死对手，拿下本局！';
+      else if (reason === 'resign') desc = roleName(loseSide) + ' ' + loseNick + ' 认输，' + roleName(winSide) + ' ' + winNick + ' 获胜。';
+      else if (reason === 'timeout') desc = roleName(loseSide) + ' ' + loseNick + ' 掉线超时，' + roleName(winSide) + ' ' + winNick + ' 获胜。';
+      else desc = '本局结束。';
+    } else if (win === 0) desc = '棋盘已下满，势均力敌，本局平局。';
     else if (reason === 'five') desc = roleName(winSide) + ' ' + winNick + ' 连成五子，拿下本局！';
     else if (reason === 'resign') desc = roleName(loseSide) + ' ' + loseNick + ' 认输，' + roleName(winSide) + ' ' + winNick + ' 获胜。';
     else if (reason === 'timeout') desc = roleName(loseSide) + ' ' + loseNick + ' 掉线超时，' + roleName(winSide) + ' ' + winNick + ' 获胜。';
@@ -839,8 +1066,11 @@
 
   function buildWsQuery() {
     var q = '?room=' + encodeURIComponent(roomId);
-    if (wantCreate) q += '&create=1';
-    else if (wantSpectate) q += '&spectate=1';
+    if (wantCreate) {
+      q += '&create=1';
+      // 创建房间时告诉服务端要创建哪种棋类房间（不带时默认五子棋）
+      if (gameParam) q += '&game=' + encodeURIComponent(gameParam);
+    } else if (wantSpectate) q += '&spectate=1';
     return q;
   }
 
@@ -965,6 +1195,10 @@
     S.serverOffset = Number(msg.serverNow || Date.now()) - Date.now();
     S.room = msg.room;
     S.role = newRole;
+    // 以服务端下发的游戏类型为准（旧房间没有 game 字段时按五子棋处理）
+    var roomGame = msg.room.game === CHESS_GAME ? CHESS_GAME : DEFAULT_GAME;
+    S.game = roomGame;
+    if (gameParam !== roomGame) { gameParam = roomGame; updateInviteBase(); }
     // 是否游客以服务端下发为准（游客只能查看和观战，不能聊天）
     S.guest = !!(msg.you && msg.you.guest);
     if (S.guest) S.me = null;
@@ -974,10 +1208,31 @@
     S.remindPending = false;
 
     // 入座后（以及游客查看时）把地址里的 create=1 / spectate=1 清理掉，避免复制地址给好友时对方被拒绝
+    var stripped = false;
     if ((S.role !== 'spectator' || S.guest) && (wantCreate || wantSpectate)) {
       wantCreate = false;
       wantSpectate = false;
+      stripped = true;
       try { window.history.replaceState(null, '', cleanUrl()); } catch (e) { /* ignore */ }
+    }
+    // 国际象棋房间：地址里还没有 game 参数时补上，刷新或复制链接都不会丢；五子棋房间则清掉多余的 game 参数
+    if (!stripped && roomGame !== DEFAULT_GAME) {
+      try {
+        var curParams = new URLSearchParams(window.location.search);
+        if (curParams.get('game') !== roomGame) {
+          curParams.set('game', roomGame);
+          window.history.replaceState(null, '', window.location.pathname + '?' + curParams.toString());
+        }
+      } catch (e) { /* ignore */ }
+    } else if (!stripped) {
+      try {
+        var curParams2 = new URLSearchParams(window.location.search);
+        if (curParams2.has('game')) {
+          curParams2.delete('game');
+          var qs2 = curParams2.toString();
+          window.history.replaceState(null, '', window.location.pathname + (qs2 ? '?' + qs2 : ''));
+        }
+      } catch (e) { /* ignore */ }
     }
     // 自己发出的提醒：同步冷却截止时间
     if (msg.room.reminder && msg.room.reminder.fromColor === myColor()) {
@@ -985,9 +1240,25 @@
       if (Date.now() < toLocal(msg.room.reminder.expiresAt) && cu > S.remindCooldownUntil) S.remindCooldownUntil = cu;
     }
 
+    // 国际象棋：局面发生变化（走子/换局/结束）后清除本地选子与升变弹窗
+    if (roomGame === CHESS_GAME) {
+      var bkey = roomGame + ':' + msg.room.id + ':' + (msg.room.round || 1) + ':' + (msg.room.moveCount || 0) + ':' + (msg.room.turn || 0) + ':' + msg.room.status;
+      if (S.chessBoardKey && bkey !== S.chessBoardKey) {
+        clearChessSelection();
+        closePromoOverlay(true);
+      }
+      S.chessBoardKey = bkey;
+    } else {
+      clearChessSelection();
+      closePromoOverlay(true);
+      S.chessBoardKey = '';
+    }
+
     S.winSet = Object.create(null);
-    var wl = msg.room.winLine || [];
-    for (var i = 0; i < wl.length; i++) S.winSet[wl[i].r * SIZE + wl[i].c] = true;
+    if (roomGame !== CHESS_GAME) {
+      var wl = msg.room.winLine || [];
+      for (var i = 0; i < wl.length; i++) S.winSet[wl[i].r * SIZE + wl[i].c] = true;
+    }
 
     gateEl.classList.add('hidden');
     S.gateState = null;
@@ -995,6 +1266,7 @@
     leaveBtnEl.classList.remove('hidden');
     reconnectOverlayEl.classList.add('hidden');
 
+    ensureBoardDom();
     applyBoardSize();
     renderBoard();
     renderPlayersStatic();
@@ -1032,9 +1304,14 @@
       var m = /(\d+)\s*秒/.exec(text);
       var sec = m ? Number(m[1]) : 2;
       S.remindCooldownUntil = Date.now() + Math.max(1, sec) * 1000;
-    } else if (code === 'IT_IS_YOUR_TURN' || code === 'BAD_MOVE' || code === 'CELL_OCCUPIED' || code === 'BAD_REMIND' || code === 'REMIND_OCCUPIED') {
+    } else if (code === 'IT_IS_YOUR_TURN' || code === 'BAD_MOVE' || code === 'CELL_OCCUPIED' || code === 'BAD_REMIND' || code === 'REMIND_OCCUPIED' || code === 'ILLEGAL_MOVE' || code === 'EMPTY_SQUARE' || code === 'NOT_YOUR_PIECE') {
       S.remindPending = false;
       S.remindCooldownUntil = 0;
+    }
+    // 国际象棋走子/提醒被拒后收起选子，方便重新选择
+    if (isChess() && S.room) {
+      clearChessSelection();
+      if (S.room.status === 'playing') renderChessBoard();
     }
     showToast(text);
     if (S.room) updateDynamic();
@@ -1057,16 +1334,21 @@
       icon = '⚠️';
       title = '房间号已被占用';
       actions = [
-        { label: '以普通方式进入', kind: 'primary', href: '/games/room/?id=' + encodeURIComponent(roomId) },
+        { label: '以普通方式进入', kind: 'primary', href: roomUrl(roomId) },
         { label: '返回大厅', kind: 'ghost', href: LOBBY_URL }
       ];
     } else if (code === 'HOST_OFFLINE') {
       icon = '💤';
       title = '房主暂时掉线';
       actions = [
-        { label: '改为观战进入', kind: 'primary', href: '/games/room/?id=' + encodeURIComponent(roomId) + '&spectate=1' },
+        { label: '改为观战进入', kind: 'primary', href: roomUrl(roomId, '&spectate=1') },
         { label: '返回大厅', kind: 'ghost', href: LOBBY_URL }
       ];
+    } else if (code === 'UNSUPPORTED_GAME') {
+      icon = '🎮';
+      title = '暂不支持该联机游戏';
+      desc = msg.message || '暂不支持创建该联机游戏房间，请返回大厅重新选择。';
+      actions = [{ label: '返回大厅', kind: 'primary', href: LOBBY_URL }];
     } else if (code === 'LOGIN_REQUIRED') {
       icon = '🔐';
       title = '登录后才能创建房间';
@@ -1113,12 +1395,181 @@
     }
   }
 
+  /* ---------------- 国际象棋交互：选子 / 走子 / 提醒 / 升变 ---------------- */
+  function selectedCandidates(to) {
+    var out = [];
+    for (var i = 0; i < S.legal.length; i++) if (S.legal[i].to === to) out.push(S.legal[i]);
+    return out;
+  }
+
+  function selectChessSquare(idx, cs, turnColor) {
+    var CE = window.ChessEngine;
+    var piece = cs.board[idx];
+    if (!piece || !CE || CE.pieceColor(piece) !== turnColor) return false;
+    S.selected = idx;
+    S.selKey = S.chessBoardKey;
+    S.legal = [];
+    var all = CE.generateMoves(cs);
+    for (var i = 0; i < all.length; i++) if (all[i].from === idx) S.legal.push(all[i]);
+    return true;
+  }
+
+  function sendChessMove(from, to, promotion) {
+    if (S.moveLockAt && Date.now() - S.moveLockAt < 1800) return false;
+    S.moveLockAt = Date.now();
+    var lockAt = S.moveLockAt;
+    var payload = { type: 'move', from: from, to: to };
+    if (promotion) payload.promotion = promotion;
+    try {
+      S.ws.send(JSON.stringify(payload));
+    } catch (e) {
+      S.moveLockAt = 0;
+      showToast('发送失败，请检查网络后重试');
+      return false;
+    }
+    setTimeout(function () { if (S.moveLockAt === lockAt) S.moveLockAt = 0; }, 1900);
+    return true;
+  }
+
+  function sendChessRemind(from, to, promotion) {
+    if (Date.now() < S.remindCooldownUntil) {
+      var sec = Math.max(1, Math.ceil((S.remindCooldownUntil - Date.now()) / 1000));
+      showToast('提醒太频繁，请 ' + sec + ' 秒后再试');
+      return false;
+    }
+    if (S.remindPending) return false;
+    S.remindPending = true;
+    S.remindCooldownUntil = Date.now() + 2000;
+    var payload = { type: 'remind', from: from, to: to };
+    if (promotion) payload.promotion = promotion;
+    try {
+      S.ws.send(JSON.stringify(payload));
+    } catch (e) {
+      S.remindPending = false;
+      S.remindCooldownUntil = 0;
+      showToast('发送失败，请检查网络后重试');
+      return false;
+    }
+    // 服务端无响应时恢复可提醒状态
+    setTimeout(function () { if (S.remindPending) S.remindPending = false; }, 2200);
+    updateDynamic();
+    return true;
+  }
+
+  function openPromoOverlay(pending) {
+    S.pendingPromo = pending;
+    S.promoOpen = true;
+    promoOverlayEl.classList.remove('hidden');
+  }
+
+  function closePromoOverlay(immediate) {
+    S.promoOpen = false;
+    S.pendingPromo = null;
+    promoOverlayEl.classList.add('hidden');
+  }
+
+  function cancelPromo() {
+    if (!S.promoOpen) return;
+    closePromoOverlay(true);
+    clearChessSelection();
+    if (S.room && isChess()) renderChessBoard();
+  }
+
+  function choosePromo(type) {
+    var pp = S.pendingPromo;
+    if (!pp) return;
+    var want = String(type || '').toLowerCase();
+    closePromoOverlay(true);
+    clearChessSelection();
+    renderChessBoard();
+    if (pp.mode === 'remind') sendChessRemind(pp.from, pp.to, want);
+    else sendChessMove(pp.from, pp.to, want);
+  }
+
+  function onChessCellClick(r, c) {
+    if (S.ended || S.leaving || S.pageLeaving || S.confirmOpen || S.promoOpen) return;
+    var room = S.room;
+    if (!room) return;
+    var my = myColor();
+
+    if (room.status === 'waiting') {
+      if (!my) showToast(spectatorDenyText());
+      else showToast('等待另一位玩家加入后就可以走棋啦');
+      return;
+    }
+    if (room.status === 'finished') {
+      if (!S.resultOpen) showToast('本局已结束，点击「查看结果」可以和对手再来一局');
+      return;
+    }
+    if (!my) { showToast(spectatorDenyText()); return; }
+    if (!S.wsOpen || !S.ws || S.ws.readyState !== 1) { showToast('连接已断开，正在重连，请稍候'); return; }
+
+    var CE = window.ChessEngine;
+    if (!CE || !CE.generateMoves) { showToast('棋盘引擎加载中，请稍候再试'); return; }
+    var idx = r * 8 + c;
+    var cs = chessStateOf(room);
+    var turnColor = cs.turn;
+    var isMyTurn = room.turn === my;
+    // 局面已经变化（例如刚收到新 state 但本地选择还停留在旧局面）时丢弃旧选择
+    if (S.selected >= 0 && S.selKey !== S.chessBoardKey) clearChessSelection();
+
+    if (S.selected < 0) {
+      // 还没选中棋子：只能选择“轮到走棋一方”的棋子（自己的回合选己方子；对手回合选对手子用于发提醒）
+      var p = cs.board[idx];
+      if (!p) return;
+      if (CE.pieceColor(p) !== turnColor) {
+        showToast(isMyTurn ? '请选择自己的棋子' : '请选择轮到走棋一方的棋子来提醒');
+        return;
+      }
+      selectChessSquare(idx, cs, turnColor);
+      renderChessBoard();
+      return;
+    }
+
+    var cands = selectedCandidates(idx);
+    if (cands.length) {
+      if (cands.length > 1) {
+        // 兵升变：弹窗选择升变棋子（后/车/象/马）
+        openPromoOverlay({ from: S.selected, to: idx, mode: isMyTurn ? 'move' : 'remind', cands: cands });
+        return;
+      }
+      var from = S.selected;
+      if (isMyTurn) {
+        if (S.moveLockAt && Date.now() - S.moveLockAt < 1800) return;
+        clearChessSelection();
+        renderChessBoard();
+        sendChessMove(from, idx, '');
+      } else {
+        if (Date.now() < S.remindCooldownUntil) {
+          clearChessSelection();
+          renderChessBoard();
+          var sec = Math.max(1, Math.ceil((S.remindCooldownUntil - Date.now()) / 1000));
+          showToast('提醒太频繁，请 ' + sec + ' 秒后再试');
+          return;
+        }
+        if (S.remindPending) return;
+        clearChessSelection();
+        renderChessBoard();
+        sendChessRemind(from, idx, '');
+      }
+      return;
+    }
+
+    // 点到另一枚可走的棋子：改选；点到空白或不能吃的对方棋子：取消选择
+    var p2 = cs.board[idx];
+    if (p2 && CE.pieceColor(p2) === turnColor) selectChessSquare(idx, cs, turnColor);
+    else clearChessSelection();
+    renderChessBoard();
+  }
+
   /* ---------------- 棋盘点击：落子 / 提醒 ---------------- */
   function spectatorDenyText() {
-    return S.guest ? '未登录只能查看房间和观战，登录后才能加入对局和聊天' : '观战者只能观看和聊天，不能落子或提醒';
+    if (S.guest) return '未登录只能查看房间和观战，登录后才能加入对局和聊天';
+    return isChess() ? '观战者只能观看和聊天，不能走棋或提醒' : '观战者只能观看和聊天，不能落子或提醒';
   }
 
   function onCellClick(r, c) {
+    if (isChess()) { onChessCellClick(r, c); return; }
     if (S.ended || S.leaving || S.pageLeaving || S.confirmOpen) return;
     var room = S.room;
     if (!room) return;
@@ -1228,14 +1679,39 @@
     confirmOkEl.addEventListener('click', doLeave);
     confirmOverlayEl.addEventListener('click', function (ev) { if (ev.target === confirmOverlayEl) closeConfirm(); });
 
+    if (promoChoicesEl) {
+      promoChoicesEl.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-promo]') : null;
+        if (!btn) return;
+        choosePromo(btn.getAttribute('data-promo'));
+      });
+    }
+    if (promoCancelEl) promoCancelEl.addEventListener('click', cancelPromo);
+    if (promoOverlayEl) {
+      promoOverlayEl.addEventListener('click', function (ev) { if (ev.target === promoOverlayEl) cancelPromo(); });
+    }
+
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
+      if (S.promoOpen) { cancelPromo(); return; }
       if (S.confirmOpen) { closeConfirm(); return; }
       if (S.resultOpen) closeResultOverlay();
     });
 
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') nudgeConnection();
+    });
+    // 页面跳转/关闭或进入往返缓存（bfcache）时主动断开连接，避免已离开的页面仍被服务端计为在线/观战；
+    // 若从往返缓存恢复，则重新建立连接（玩家按重连处理，观战者重新计数）。
+    window.addEventListener('pagehide', function () {
+      if (S.ended || S.leaving) return;
+      closeSocket();
+    });
+    window.addEventListener('pageshow', function (ev) {
+      if (!ev.persisted) return;
+      if (S.pageLeaving || S.ended || S.leaving) return;
+      S.reconnectAttempt = 0;
+      connect();
     });
     window.addEventListener('online', nudgeConnection);
     window.addEventListener('resize', function () { if (S.hasState) applyBoardSize(); });
@@ -1246,6 +1722,11 @@
 
   /* ---------------- 启动 ---------------- */
   function init() {
+    // 地址里带了 game=chess-online 时先按国际象棋构建棋盘，避免等待首个 state 时闪一下五子棋棋盘；最终以服务端下发为准
+    if (gameParam === CHESS_GAME) {
+      S.game = CHESS_GAME;
+      document.title = '房间 ' + roomId + ' · 联机国际象棋';
+    }
     buildBoardDom();
     bindEvents();
 
@@ -1280,7 +1761,13 @@
     setInterval(tick, 250);
   }
 
+  // 引擎脚本（type="module"）可能晚于首个 state 到达：就绪后补一次国际象棋渲染（将军红光/选子依赖引擎）
+  var engineSeen = false;
   function tick() {
+    if (!engineSeen && window.ChessEngine) {
+      engineSeen = true;
+      if (S.room && isChess() && S.hasState && !S.pageLeaving && !S.ended && !S.leaving) renderChessBoard();
+    }
     if (!S.room || S.pageLeaving || S.ended || S.leaving) return;
     updateDynamic();
   }

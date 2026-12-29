@@ -494,6 +494,169 @@ body {
   50% { transform: scale(1.1); opacity: 1; }
 }
 
+/* ---------------- 国际象棋棋盘 ---------------- */
+.board.chess {
+  grid-template-columns: repeat(8, var(--cell));
+  padding: 6px;
+  background: linear-gradient(145deg, #5c4033 0%, #3a281a 55%, #1e140c 100%);
+}
+.board.chess .cell {
+  transition: none;
+  overflow: hidden;
+  cursor: default;
+}
+.board.chess.can-move .cell,
+.board.chess.can-remind .cell { cursor: pointer; }
+/* 去掉五子棋的网格线，改用深浅色格 */
+.board.chess .cell::before,
+.board.chess .cell::after { display: none; }
+.board.chess .cell.light { background: #ecd9b6; }
+.board.chess .cell.dark { background: #a97b52; }
+.board.chess .cell:hover { filter: brightness(1.06); }
+/* 屏蔽五子棋“空位悬停变蓝/变黄”的规则，保留棋格底色 */
+.board.chess.can-move .cell.light:hover:not(.occupied),
+.board.chess.can-remind .cell.light:hover:not(.occupied) { background: #ecd9b6; }
+.board.chess.can-move .cell.dark:hover:not(.occupied),
+.board.chess.can-remind .cell.dark:hover:not(.occupied) { background: #a97b52; }
+.board.chess.can-move .cell:hover { filter: brightness(1.08); }
+.board.chess.can-remind .cell:hover { filter: brightness(1.03); }
+
+/* 坐标 */
+.board.chess .coord {
+  position: absolute;
+  font-size: calc(var(--cell) * 0.19);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 1;
+  letter-spacing: 0;
+}
+.board.chess .coord-file { right: 5%; bottom: 4%; }
+.board.chess .coord-rank { left: 5%; top: 4%; }
+.board.chess .cell.light .coord { color: #8a6a43; }
+.board.chess .cell.dark .coord { color: #f6ead6; }
+
+/* 棋子 */
+.board.chess .piece {
+  position: relative;
+  z-index: 2;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", "Arial Unicode MS", sans-serif;
+  font-size: calc(var(--cell) * 0.8);
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transform: translateY(-2%);
+  animation: chessPieceIn 0.16s ease-out;
+}
+.board.chess .piece.white {
+  color: #fffdf5;
+  text-shadow:
+    0 0 1px #1f2937, 0 0 1px #1f2937,
+    1px 0 0 #1f2937, -1px 0 0 #1f2937, 0 1px 0 #1f2937, 0 -1px 0 #1f2937,
+    1px 1px 0 #1f2937, -1px -1px 0 #1f2937, 1px -1px 0 #1f2937, -1px 1px 0 #1f2937,
+    0 3px 4px rgba(0,0,0,0.4);
+}
+.board.chess .piece.black {
+  color: #1c1917;
+  text-shadow: 0 0 1px rgba(255,255,255,0.28), 1px 1px 0 rgba(255,255,255,0.18), 0 3px 4px rgba(0,0,0,0.35);
+}
+@keyframes chessPieceIn {
+  0% { transform: translateY(-2%) scale(0.86); opacity: 0.35; }
+  100% { transform: translateY(-2%) scale(1); opacity: 1; }
+}
+
+/* 高亮：最近一步 / 将军 / 选中 / 合法落点 */
+.board.chess .cell.last-from::after,
+.board.chess .cell.last-to::after {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 0; top: 0; right: 0; bottom: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+  background: rgba(250, 204, 21, 0.36);
+  pointer-events: none;
+  z-index: 1;
+}
+.board.chess .cell.check::after {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 0; top: 0; right: 0; bottom: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+  background: radial-gradient(circle at 50% 50%, rgba(239,68,68,0.92) 0%, rgba(239,68,68,0.5) 42%, rgba(239,68,68,0) 74%);
+  pointer-events: none;
+  z-index: 1;
+}
+.board.chess .cell.selected::after {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 0; top: 0; right: 0; bottom: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+  background: rgba(59, 130, 246, 0.42);
+  box-shadow: inset 0 0 0 3px rgba(37, 99, 235, 0.9);
+  pointer-events: none;
+  z-index: 1;
+}
+.board.chess .cell.legal::before {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 35%; top: 35%;
+  width: 30%; height: 30%;
+  transform: none;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.34);
+  pointer-events: none;
+  z-index: 3;
+}
+.board.chess .cell.legal-capture::before {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 5%; top: 5%; right: 5%; bottom: 5%;
+  width: auto; height: auto;
+  transform: none;
+  border-radius: 50%;
+  border: calc(var(--cell) * 0.07) solid rgba(15, 23, 42, 0.36);
+  background: transparent;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* 提醒高亮：国际象棋用方形描边标出建议走法的起点和终点 */
+.board.chess .remind-mark {
+  width: 100%;
+  height: 100%;
+  left: 0;
+  top: 0;
+  border-radius: 0;
+  background: transparent;
+  animation: chessRemindPulse 1.1s ease-in-out infinite;
+  z-index: 4;
+}
+.board.chess .cell.remind-theirs .remind-mark {
+  border: 3px solid #fbbf24;
+  background: rgba(251,191,36,0.18);
+  box-shadow: inset 0 0 0 2px rgba(251,191,36,0.35), 0 0 12px rgba(251,191,36,0.75);
+}
+.board.chess .cell.remind-mine .remind-mark {
+  border: 3px dashed #60a5fa;
+  background: rgba(96,165,250,0.12);
+  box-shadow: inset 0 0 0 2px rgba(96,165,250,0.28), 0 0 10px rgba(96,165,250,0.6);
+}
+@keyframes chessRemindPulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
 /* 断线重连覆盖层（保留旧画面，仅覆盖在棋盘上） */
 .reconnect-overlay {
   position: absolute;
@@ -894,6 +1057,44 @@ body {
 }
 @keyframes cardIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------------- 兵升变选择（国际象棋） ---------------- */
+.promo-panel { max-width: 340px; }
+.promo-desc { margin-bottom: 14px !important; }
+.promo-choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.promo-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 2px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.06);
+  color: #f8fafc;
+  cursor: pointer;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+  font-size: 32px;
+  line-height: 1;
+  transition: background .15s, border-color .15s, transform .1s;
+}
+.promo-btn span {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+.promo-btn:hover { background: rgba(37,99,235,0.3); border-color: rgba(96,165,250,0.6); }
+.promo-btn:active { transform: scale(0.95); }
+.promo-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.promo-cancel { width: 100%; min-height: 40px; font-size: 13.5px; }
 
 /* ---------------- 轻提示 ---------------- */
 .toast {

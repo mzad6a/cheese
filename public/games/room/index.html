@@ -89,7 +89,7 @@
           <span id="waitCode" class="wait-code">------</span>
           <button id="waitCopyBtn" class="copy-btn" type="button">📋 复制邀请链接</button>
         </div>
-        <div class="wait-tip">房主随机执黑或执白 · 好友加入后执另一方 · 其他朋友可随时进来观战和聊天</div>
+        <div id="waitTip" class="wait-tip">房主随机执黑或执白 · 好友加入后执另一方 · 其他朋友可随时进来观战和聊天</div>
       </div>
     </section>
 
@@ -163,9 +163,27 @@
   </div>
 </div>
 
+<!-- 兵升变选择弹窗（国际象棋） -->
+<div id="promoOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="promoTitle">
+  <div class="panel promo-panel">
+    <div class="result-emoji">👑</div>
+    <h2 id="promoTitle">兵升变</h2>
+    <p class="promo-desc">兵到达底线啦，选择要升变的棋子：</p>
+    <div id="promoChoices" class="promo-choices">
+      <button type="button" class="promo-btn" data-promo="q" title="升变为后">♛<span>后</span></button>
+      <button type="button" class="promo-btn" data-promo="r" title="升变为车">♜<span>车</span></button>
+      <button type="button" class="promo-btn" data-promo="b" title="升变为象">♝<span>象</span></button>
+      <button type="button" class="promo-btn" data-promo="n" title="升变为马">♞<span>马</span></button>
+    </div>
+    <button id="promoCancel" class="btn ghost promo-cancel" type="button">取消，重新选择</button>
+  </div>
+</div>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="/games/shared.js"></script>
 <script src="/games/room/room.js"></script>
+<!-- 国际象棋走法校验/合法落点提示（仅联机国际象棋房间会用到；模块脚本在页面解析完成后执行并挂到 window.ChessEngine） -->
+<script type="module" src="/games/chess/engine.js"></script>
 </body>
 </html>
