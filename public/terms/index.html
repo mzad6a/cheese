@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="芝士星球用户协议">
+<title>用户协议 · 芝士星球</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/site-theme.css">
+<script src="/theme-init.js"></script>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    background: var(--site-bg, radial-gradient(1200px 600px at 50% -10%, #1e3a8a 0%, #0b1220 60%));
+    background-attachment: fixed;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: 12px;
+    padding-bottom: 30px;
+    overscroll-behavior: none;
+  }
+  .app { max-width: 760px; margin: 0 auto; }
+
+  /* 顶部栏 */
+  .topbar {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) 88px;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 14px;
+  }
+  .topbar h1 {
+    margin: 0;
+    text-align: center;
+    font-size: 20px;
+    letter-spacing: 2px;
+    white-space: nowrap;
+  }
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 88px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #cbd5e1;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s, color .15s, transform .1s;
+  }
+  .back-btn:hover { background: rgba(255,255,255,0.12); color: #f1f5f9; }
+  .back-btn:active { transform: scale(0.95); }
+  .back-btn:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; }
+  .topbar-spacer { width: 88px; height: 36px; }
+
+  /* 协议正文卡片 */
+  .doc {
+    position: relative;
+    padding: 30px clamp(18px, 5vw, 42px) 34px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.035));
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 18px 48px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.025) inset;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    -webkit-user-select: text;
+    user-select: text;
+    animation: docIn .32s ease-out;
+  }
+  .doc::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 28px;
+    right: 28px;
+    height: 2px;
+    border-radius: 0 0 4px 4px;
+    background: linear-gradient(90deg, transparent, var(--accent-light, #60a5fa), transparent);
+    opacity: 0.7;
+  }
+  .doc-head { padding-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .doc-kicker {
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2.5px;
+    color: var(--accent-light, #60a5fa);
+  }
+  .doc-head h1 {
+    margin: 0 0 10px;
+    font-size: clamp(26px, 5vw, 32px);
+    line-height: 1.3;
+    letter-spacing: 2px;
+    color: #f8fafc;
+  }
+  .doc-meta {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: #94a3b8;
+  }
+  .doc-callout {
+    margin: 20px 0 4px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(var(--accent-light-rgb, 96, 165, 250),0.24);
+    border-left: 3px solid var(--accent-light, #60a5fa);
+    background: rgba(var(--accent-rgb, 37, 99, 235),0.1);
+  }
+  .doc .doc-callout > strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 13.5px;
+    color: var(--accent-pale, #bfdbfe);
+    letter-spacing: .5px;
+  }
+  .doc-callout p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.85;
+    color: #cbd5e1;
+  }
+
+  .toc {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 10px;
+    margin: 20px 0 6px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgba(var(--surface-rgb, 11, 18, 32),0.35);
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  .toc-title {
+    grid-column: 1 / -1;
+    margin-bottom: 2px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #64748b;
+  }
+  .toc a {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    color: #cbd5e1;
+    font-size: 12.5px;
+    line-height: 1.6;
+    text-decoration: none;
+    transition: color .15s;
+  }
+  .toc a span {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent-light, #60a5fa);
+    font-variant-numeric: tabular-nums;
+  }
+  .toc a:hover { color: #fff; }
+  .toc a:hover span { color: var(--accent-pale, #bfdbfe); }
+  .toc a:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; border-radius: 3px; }
+
+  .doc section {
+    margin-top: 26px;
+    scroll-margin-top: 16px;
+  }
+  .doc section h2 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0 0 10px;
+    font-size: 16.5px;
+    line-height: 1.5;
+    letter-spacing: .5px;
+    color: #f1f5f9;
+  }
+  .doc section h2 .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: rgba(var(--accent-rgb, 37, 99, 235),0.2);
+    border: 1px solid rgba(var(--accent-light-rgb, 96, 165, 250),0.3);
+    color: var(--accent-mid, #93c5fd);
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .doc section p {
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 1.9;
+    color: #cbd5e1;
+    letter-spacing: .2px;
+  }
+  .doc section p:last-child { margin-bottom: 0; }
+  .doc section ul {
+    margin: 4px 0 10px;
+    padding-left: 1.35em;
+  }
+  .doc section li {
+    margin: 5px 0;
+    font-size: 14px;
+    line-height: 1.85;
+    color: #cbd5e1;
+    letter-spacing: .2px;
+  }
+  .doc section li::marker { color: var(--accent-light, #60a5fa); }
+  .doc strong { color: #f8fafc; font-weight: 700; }
+  .doc a.inline-link {
+    color: var(--accent-light, #60a5fa);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(var(--accent-light-rgb, 96, 165, 250),0.45);
+  }
+  .doc a.inline-link:hover { color: var(--accent-pale, #bfdbfe); border-bottom-color: currentColor; }
+
+  .doc-end {
+    margin-top: 30px;
+    padding-top: 18px;
+    border-top: 1px dashed rgba(255,255,255,0.12);
+    font-size: 12.5px;
+    line-height: 1.8;
+    color: #64748b;
+  }
+  .doc-end p { margin: 0 0 6px; }
+  .doc-end p:last-child { margin-bottom: 0; }
+
+  .page-foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 16px 0 58px;
+    font-size: 12px;
+    color: #64748b;
+  }
+  .page-foot a {
+    color: #94a3b8;
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: color .15s, border-color .15s;
+  }
+  .page-foot a:hover { color: var(--accent-light, #60a5fa); border-bottom-color: currentColor; }
+  .page-foot a:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; border-radius: 3px; }
+  .foot-sep { color: #475569; }
+
+  @keyframes docIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 480px) {
+    body { padding: 10px 12px 24px; }
+    .topbar { grid-template-columns: 80px minmax(0, 1fr) 80px; margin: 4px 0 12px; }
+    .topbar h1 { font-size: 18px; letter-spacing: 1px; }
+    .back-btn { width: 80px; height: 34px; font-size: 12.5px; }
+    .topbar-spacer { width: 80px; height: 34px; }
+    .doc { padding: 22px 16px 24px; border-radius: 16px; }
+    .doc::before { left: 18px; right: 18px; }
+    .doc section { margin-top: 22px; }
+    .doc section h2 { font-size: 15.5px; }
+    .doc section p, .doc section li { font-size: 13.5px; line-height: 1.85; }
+    .toc { padding: 12px; gap: 6px 8px; }
+    .toc a { font-size: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .doc { animation: none; }
+    .back-btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <a id="backBtn" href="/" class="back-btn">← 返回</a>
+    <h1>用户协议</h1>
+    <span class="topbar-spacer" aria-hidden="true"></span>
+  </div>
+
+  <article class="doc">
+    <header class="doc-head">
+      <p class="doc-kicker">CHEESE PLANET · USER AGREEMENT</p>
+      <h1>芝士星球用户协议</h1>
+      <p class="doc-meta">更新日期：2026 年 12 月 30 日　·　生效日期：2026 年 12 月 30 日</p>
+    </header>
+
+    <div class="doc-callout">
+      <strong>请仔细阅读本协议</strong>
+      <p>欢迎来到芝士星球！在注册、登录或使用本网站提供的游戏、工具及其他服务前，请您认真阅读并充分理解本《用户协议》（特别是以<strong>加粗</strong>标注的条款）。当您勾选“我已阅读并同意《用户协议》”或继续使用本网站服务时，即表示您已阅读、理解并同意接受本协议的全部内容。如您不同意本协议的任何内容，请停止注册、登录或使用本网站。</p>
+    </div>
+
+    <nav class="toc" aria-label="协议目录">
+      <div class="toc-title">协议目录</div>
+      <a href="#s1"><span>01</span>协议的范围与接受</a>
+      <a href="#s2"><span>02</span>账号注册与安全</a>
+      <a href="#s3"><span>03</span>用户行为规范</a>
+      <a href="#s4"><span>04</span>内容与知识产权</a>
+      <a href="#s5"><span>05</span>个人信息与隐私保护</a>
+      <a href="#s6"><span>06</span>第三方服务</a>
+      <a href="#s7"><span>07</span>服务变更与终止</a>
+      <a href="#s8"><span>08</span>免责声明</a>
+      <a href="#s9"><span>09</span>违约责任</a>
+      <a href="#s10"><span>10</span>协议的修改</a>
+      <a href="#s11"><span>11</span>法律适用与争议解决</a>
+      <a href="#s12"><span>12</span>联系我们</a>
+    </nav>
+
+    <section id="s1">
+      <h2><span class="num">01</span>协议的范围与接受</h2>
+      <p>1.1 本协议是您（以下简称“用户”或“您”）与芝士星球（以下简称“本网站”或“我们”）之间就注册、登录和使用本网站服务所订立的协议。</p>
+      <p>1.2 本网站目前提供休闲游戏、在线联机、账号资料、工具及其他由我们不时推出的内容与服务。具体服务内容以本网站实际展示为准。</p>
+      <p>1.3 本网站可能针对特定功能或活动另行制定规则、说明或提示，该等规则、说明或提示与本协议具有同等效力；如与本协议不一致，以具体规则、说明或提示为准。</p>
+      <p>1.4 <strong>您应具备与使用本网站服务相适应的民事行为能力。若您为未成年人，请在法定监护人的陪同下阅读本协议，并在取得法定监护人同意后使用本网站及注册账号。</strong></p>
+    </section>
+
+    <section id="s2">
+      <h2><span class="num">02</span>账号注册与安全</h2>
+      <p>2.1 您可以根据页面提示注册账号，并设置用户名、昵称、密码等账号信息。您应保证所填写的信息真实、准确、合法，不得使用违法违规、侵犯他人权益或容易引起混淆的用户名、昵称、头像、个性签名等内容。</p>
+      <p>2.2 <strong>您的账号仅限本人使用，请妥善保管账号及密码，不要向他人出借、转让或共享账号。</strong>因您保管不善、主动泄露或他人未经授权使用您的账号而产生的损失，由您自行承担；如发现账号存在异常，请及时修改密码或通过站内方式联系我们。</p>
+      <p>2.3 您可以通过「账号设置」修改昵称、头像、个性签名、密码等信息。您理解并同意，为保障账号安全及服务秩序，部分信息（如用户名、用户编号）注册后不可自行修改。</p>
+      <p>2.4 如您连续长时间未登录或存在违反本协议的行为，我们有权依据本协议及法律法规对账号采取相应处理措施。</p>
+    </section>
+
+    <section id="s3">
+      <h2><span class="num">03</span>用户行为规范</h2>
+      <p>3.1 您使用本网站服务时，应遵守中华人民共和国相关法律法规及社会公序良俗，不得从事以下行为：</p>
+      <ul>
+        <li>发布、传播危害国家安全、破坏民族团结、宣扬恐怖主义或极端主义、色情低俗、赌博、暴力、侮辱诽谤他人或其他违法违规内容；</li>
+        <li>冒用他人身份、冒充本网站工作人员或官方账号，或捏造、散布虚假信息；</li>
+        <li>在联机房间、聊天、昵称、头像、个性签名等场景中发布骚扰、辱骂、广告、垃圾信息或恶意刷屏；</li>
+        <li>使用外挂、脚本、作弊工具或其他不正当手段影响游戏公平性，或对网站进行恶意攻击、爬取、篡改、反向工程；</li>
+        <li>利用本网站服务从事任何侵犯他人合法权益或干扰本网站正常运营的行为；</li>
+        <li>其他违反法律法规、本协议或网站规则的行为。</li>
+      </ul>
+      <p>3.2 对于您在联机房间、聊天或其他公开场景中发布的内容，我们有权依据法律法规和本协议进行管理，包括但不限于删除、屏蔽、限制功能、断开连接等。</p>
+      <p>3.3 如您发现其他用户存在违规行为或网站存在安全漏洞，欢迎通过站内方式向我们反馈。请勿利用漏洞谋取不当利益或损害他人权益。</p>
+    </section>
+
+    <section id="s4">
+      <h2><span class="num">04</span>内容与知识产权</h2>
+      <p>4.1 本网站中的页面设计、文字、图标、程序代码、游戏界面等由我们或相关权利人依法享有知识产权。未经书面许可，任何人不得以任何方式复制、修改、传播、出售或用于商业用途。</p>
+      <p>4.2 您在本网站发布的昵称、头像、个性签名、聊天内容等，应确保您对其享有合法权利。您同意授予本网站在提供和展示相关服务所必需的范围内使用该等内容的非独占、免费许可。</p>
+      <p>4.3 对于您在单机游戏中产生的本地记录（如最高分、通关进度等），相关数据通常保存在您当前使用的浏览器中，清除浏览器数据或更换设备可能导致记录丢失。</p>
+    </section>
+
+    <section id="s5">
+      <h2><span class="num">05</span>个人信息与隐私保护</h2>
+      <p>5.1 我们重视您的个人信息保护。在您注册、登录和使用本网站服务时，我们可能收集和使用以下信息：账号信息（用户名、昵称、密码的加密摘要等）、您主动填写的资料（头像、个性签名等）、为保障安全与正常运行所必需的技术信息（如 Cookie、IP 地址、访问时间、设备及浏览器类型、操作日志等）。</p>
+      <p>5.2 我们收集上述信息主要用于：提供账号注册、登录与资料管理服务；维护联机房间、聊天及游戏功能的正常运行；保障账号与网站安全、排查异常与故障；改进网站体验。我们不会将您的个人信息出售给第三方。</p>
+      <p>5.3 登录状态通过 Cookie 保存在您的浏览器中，以便您在有效期内保持登录。我们同时使用浏览器本地存储（localStorage）保存界面主题等偏好设置，这些设置仅存于您的浏览器本地，不会上传至服务器。</p>
+      <p>5.4 您可以通过「账号设置」查看、更正或更新您的账号资料，也可以联系我们申请注销账号或删除相关信息。为保障安全，我们可能需要先核实您的身份。</p>
+      <p>5.5 我们仅在实现本协议所述目的所必需的期限内保留您的个人信息，法律法规另有规定的除外。我们会采取合理的技术与管理措施保护您的信息安全，但请理解互联网环境并非绝对安全，请您妥善保管账号密码。</p>
+    </section>
+
+    <section id="s6">
+      <h2><span class="num">06</span>第三方服务</h2>
+      <p>6.1 本网站可能依托第三方提供的云服务、内容分发、人机验证（如 Cloudflare Turnstile）等技术来提供和保障服务。您在使用相关功能时，可能同时受到该第三方服务条款与隐私政策的约束。</p>
+      <p>6.2 本网站可能包含指向第三方网站或服务的链接，该等链接仅为方便您而提供。我们不对第三方网站或服务的内容、安全性及可用性负责，请您自行判断并谨慎使用。</p>
+    </section>
+
+    <section id="s7">
+      <h2><span class="num">07</span>服务的变更、中断与终止</h2>
+      <p>7.1 鉴于互联网服务的特殊性，我们可能根据运营需要或技术升级对网站功能进行调整、更新、暂停或终止，并尽可能提前在页面或相关渠道进行提示。</p>
+      <p>7.2 <strong>为维护网站安全与稳定，我们可能因系统维护、升级、故障、网络攻击、不可抗力或其他不可控原因导致服务中断或数据延迟，对此我们将尽力及时恢复，但在法律允许的范围内不承担由此产生的间接损失。</strong></p>
+      <p>7.3 如您违反本协议或法律法规，我们有权视情节采取警告、删除违规内容、限制部分功能、暂时或永久封禁账号等措施；涉嫌违法犯罪的，我们可能依法向有关部门报告并配合处理。</p>
+    </section>
+
+    <section id="s8">
+      <h2><span class="num">08</span>免责声明</h2>
+      <p>8.1 本网站各项服务按“现状”提供。我们会尽力保障服务的连续性、稳定性和安全性，但不对服务绝对不中断、无错误或完全满足您的特定需求作出保证。</p>
+      <p>8.2 对于因您自身设备故障、网络异常、浏览器设置、误操作、第三方原因或不可抗力造成的服务无法使用或数据丢失，我们在法律允许的范围内不承担责任。</p>
+      <p>8.3 本网站中的游戏成绩、房间排行等仅用于休闲娱乐和站内展示，不构成任何形式的收益承诺或现实奖励依据。</p>
+    </section>
+
+    <section id="s9">
+      <h2><span class="num">09</span>违约责任</h2>
+      <p>9.1 如您违反本协议或相关法律法规，导致我们或任何第三方遭受损失、投诉或索赔的，您应自行承担相应责任；给本网站造成损失的，我们有权依法追究您的责任。</p>
+      <p>9.2 如您发现他人冒用您的账号或存在其他侵权行为，请及时通知我们并提供必要的证明材料，我们将依据法律规定和实际情况采取合理措施。</p>
+    </section>
+
+    <section id="s10">
+      <h2><span class="num">10</span>协议的修改</h2>
+      <p>10.1 我们可能会根据法律法规变化、业务调整或运营需要对本协议进行修订。修订后的协议将在本页面发布，并标注更新日期与生效日期。</p>
+      <p>10.2 如修订内容对您的权利义务产生重大影响，我们会以页面提示、公告等合理方式进行通知。<strong>若您在协议更新后继续使用本网站服务，即视为您已接受更新后的协议；如您不同意，请停止使用相关服务。</strong></p>
+    </section>
+
+    <section id="s11">
+      <h2><span class="num">11</span>法律适用与争议解决</h2>
+      <p>11.1 本协议的成立、生效、履行、解释及争议解决，适用中华人民共和国法律法规（为本协议之目的，不包括香港、澳门特别行政区及台湾地区法律）。</p>
+      <p>11.2 如您与我们之间因本协议或使用本网站服务发生争议，双方应首先友好协商解决；协商不成的，任何一方均可向本网站运营者所在地有管辖权的人民法院提起诉讼。</p>
+      <p>11.3 本协议任何条款如因与法律法规冲突而被认定为无效或不可执行，不影响其余条款的效力。</p>
+    </section>
+
+    <section id="s12">
+      <h2><span class="num">12</span>联系我们</h2>
+      <p>12.1 如您对本协议有任何疑问、意见或投诉，或需要行使与本协议及个人信息保护相关的权利，可通过站内「账号设置」或网站管理员公布的联系方式与我们联系。我们会在合理期限内予以回复。</p>
+      <p>12.2 感谢您选择芝士星球，愿您在这里玩得开心、发现更多有趣的事物。</p>
+    </section>
+
+    <footer class="doc-end">
+      <p>芝士星球 · 用户协议</p>
+      <p>本协议自 2026 年 12 月 30 日起生效。</p>
+    </footer>
+  </article>
+
+  <footer class="page-foot">
+    <a href="/">返回首页</a>
+    <span class="foot-sep" aria-hidden="true">·</span>
+    <a href="/games/">游戏大厅</a>
+    <span class="foot-sep" aria-hidden="true">·</span>
+    <a href="/login/">登录 / 注册</a>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // 从站内页面进入时返回上一页；直接打开时回到首页
+  var backBtn = document.getElementById('backBtn');
+  if (!backBtn) return;
+  backBtn.addEventListener('click', function (e) {
+    var fromSameSite = false;
+    try {
+      fromSameSite = !!document.referrer && new URL(document.referrer).origin === location.origin;
+    } catch (err) { /* ignore */ }
+    if (fromSameSite && window.history.length > 1) {
+      e.preventDefault();
+      window.history.back();
+    }
+  });
+})();
+</script>
+</body>
+</html>

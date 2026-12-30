@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="芝士星球 —— 一个轻松好玩的在线小站，集合休闲游戏、实用工具与有趣实验。">
+<title>芝士星球 · 游戏、工具，还有更多好玩的东西</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/site-theme.css">
+<script src="/theme-init.js"></script>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    background: var(--site-bg, radial-gradient(1200px 600px at 50% -10%, #1e3a8a 0%, #0b1220 60%));
+    background-attachment: fixed;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: 12px;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+  }
+  /* 星点背景：纯 CSS，无外部资源 */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+      radial-gradient(1.6px 1.6px at 8% 16%, rgba(255,255,255,0.58), transparent),
+      radial-gradient(1.2px 1.2px at 18% 72%, rgba(255,255,255,0.38), transparent),
+      radial-gradient(1.8px 1.8px at 27% 28%, rgba(255,255,255,0.5), transparent),
+      radial-gradient(1.2px 1.2px at 36% 86%, rgba(255,255,255,0.34), transparent),
+      radial-gradient(1.4px 1.4px at 44% 9%, rgba(255,255,255,0.48), transparent),
+      radial-gradient(1.1px 1.1px at 56% 64%, rgba(255,255,255,0.32), transparent),
+      radial-gradient(1.8px 1.8px at 66% 20%, rgba(255,255,255,0.52), transparent),
+      radial-gradient(1.2px 1.2px at 74% 82%, rgba(255,255,255,0.36), transparent),
+      radial-gradient(1.5px 1.5px at 83% 35%, rgba(255,255,255,0.46), transparent),
+      radial-gradient(1.2px 1.2px at 91% 68%, rgba(255,255,255,0.38), transparent),
+      radial-gradient(1.1px 1.1px at 12% 45%, rgba(255,255,255,0.3), transparent),
+      radial-gradient(1.3px 1.3px at 94% 12%, rgba(255,255,255,0.42), transparent);
+    opacity: 0.8;
+    animation: starTwinkle 7s ease-in-out infinite;
+  }
+  .app { max-width: 680px; margin: 0 auto; position: relative; z-index: 1; }
+  .hidden { display: none !important; }
+  .home { min-height: calc(100dvh - 24px); display: flex; flex-direction: column; }
+
+  /* 顶部栏：左侧品牌，右侧账号 */
+  .home-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 40px;
+    padding: 4px 2px 0;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px 6px;
+    margin-left: -6px;
+    border-radius: 999px;
+    color: #f8fafc;
+    text-decoration: none;
+    transition: background .15s;
+  }
+  .brand:hover { background: rgba(255,255,255,0.06); }
+  .brand:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; }
+  .brand img {
+    width: 30px;
+    height: 30px;
+    display: block;
+    flex-shrink: 0;
+    filter: drop-shadow(0 3px 8px rgba(0,0,0,0.35));
+  }
+  .brand-name {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    white-space: nowrap;
+  }
+  .account-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    max-width: 100%;
+    color: #e2e8f0;
+    text-decoration: none;
+  }
+  .top-account {
+    justify-content: flex-end;
+    padding: 4px 6px;
+    margin-right: -6px;
+    border-radius: 999px;
+    transition: background .15s;
+  }
+  .top-account:hover { background: rgba(255,255,255,0.06); }
+  .top-account .title-badge { max-width: 72px; }
+  .account-link:hover .me-name { color: #fff; }
+  .account-link:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; border-radius: 999px; }
+  .avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,0.1);
+    font-size: 22px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .avatar-sm { width: 28px; height: 28px; font-size: 15px; }
+  .me-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #f1f5f9;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .title-badge {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+    max-width: 92px;
+    padding: 1px 7px 1px 5px;
+    border-radius: 999px;
+    overflow: hidden;
+    color: #fff8dc;
+    background: linear-gradient(120deg, #f59e0b 0%, #ef4444 32%, #a855f7 66%, #3b82f6 100%);
+    background-size: 240% 240%;
+    border: 1px solid rgba(255, 236, 179, 0.8);
+    box-shadow: 0 0 6px rgba(245, 158, 11, 0.5), 0 0 12px rgba(168, 85, 247, 0.3);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .4px;
+    line-height: 1.5;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    animation: titleShine 3s ease-in-out infinite;
+  }
+  .title-badge::before {
+    content: '✦';
+    font-size: 8px;
+    line-height: 1;
+    color: #fff3c4;
+    flex-shrink: 0;
+  }
+  @keyframes titleShine {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+
+  /* 主视觉 */
+  .hero {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 18px 6px 20px;
+  }
+  .logo-stage {
+    position: relative;
+    width: 188px;
+    height: 188px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+  .logo-stage::before {
+    content: '';
+    position: absolute;
+    inset: 12px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 46%, rgba(255, 205, 70, 0.34) 0%, rgba(255, 180, 40, 0.12) 45%, transparent 72%);
+    filter: blur(4px);
+  }
+  .orbit {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .orbit-1 {
+    inset: 0;
+    border: 1px dashed rgba(255,255,255,0.16);
+    animation: orbitSpin 36s linear infinite;
+  }
+  .orbit-1::before {
+    content: '';
+    position: absolute;
+    top: 15px;
+    left: 22px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #FFD15C;
+    box-shadow: 0 0 12px rgba(255, 209, 92, 0.9);
+  }
+  .orbit-2 {
+    inset: 22px;
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  .hero-logo {
+    position: relative;
+    width: 132px;
+    height: 132px;
+    display: block;
+    filter: drop-shadow(0 16px 24px rgba(0,0,0,0.42)) drop-shadow(0 0 24px rgba(255, 200, 61, 0.22));
+    animation: logoFloat 5.2s ease-in-out infinite;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--accent-pale, #bfdbfe);
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  .eyebrow-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-light, #60a5fa);
+    box-shadow: 0 0 10px var(--accent-light, #60a5fa);
+    animation: pulseDot 2.4s ease-in-out infinite;
+  }
+  .hero-title {
+    margin: 0;
+    font-size: clamp(46px, 11vw, 72px);
+    line-height: 1.12;
+    font-weight: 800;
+    letter-spacing: clamp(3px, 1.2vw, 8px);
+    text-indent: clamp(3px, 1.2vw, 8px);
+    color: #f8fafc;
+    text-shadow: 0 4px 24px rgba(0,0,0,0.28);
+  }
+  .hero-title .grad {
+    background: linear-gradient(120deg, #FFF3C4 0%, #FFD866 42%, #F7B733 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero-tagline {
+    margin: 14px 0 0;
+    font-size: clamp(14.5px, 2vw, 16.5px);
+    color: #cbd5e1;
+    letter-spacing: 1.2px;
+    line-height: 1.7;
+  }
+  .hero-actions {
+    display: flex;
+    justify-content: center;
+    margin-top: 28px;
+  }
+  .cta-primary {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-width: 218px;
+    height: 52px;
+    padding: 0 28px;
+    border-radius: 999px;
+    background: var(--accent-grad, linear-gradient(135deg, #2563eb, #1d4ed8));
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-decoration: none;
+    overflow: hidden;
+    box-shadow: 0 12px 30px rgba(var(--accent-rgb, 37, 99, 235),0.38), 0 0 0 1px rgba(255,255,255,0.12) inset;
+    transition: transform .18s ease, box-shadow .2s ease, filter .2s ease;
+  }
+  .cta-primary::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -60%;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,0.28), transparent);
+    transform: skewX(-18deg);
+    transition: left .55s ease;
+    pointer-events: none;
+  }
+  .cta-primary:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.05);
+    box-shadow: 0 16px 36px rgba(var(--accent-rgb, 37, 99, 235),0.5), 0 0 0 1px rgba(255,255,255,0.16) inset;
+  }
+  .cta-primary:hover::after { left: 130%; }
+  .cta-primary:active { transform: scale(0.97); }
+  .cta-primary:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 4px; }
+  .cta-icon { font-size: 17px; line-height: 1; }
+  .cta-arrow { display: inline-block; transition: transform .2s ease; }
+  .cta-primary:hover .cta-arrow { transform: translateX(4px); }
+
+  .quick-play {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-top: 22px;
+    max-width: 520px;
+  }
+  .quick-label {
+    flex-basis: 100%;
+    margin-bottom: 2px;
+    font-size: 11.5px;
+    letter-spacing: 2px;
+    color: #64748b;
+  }
+  .quick-play a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.055);
+    border: 1px solid rgba(255,255,255,0.09);
+    color: #cbd5e1;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background .15s, border-color .15s, color .15s, transform .15s;
+  }
+  .quick-play a:hover {
+    background: rgba(var(--accent-rgb, 37, 99, 235),0.18);
+    border-color: rgba(var(--accent-light-rgb, 96, 165, 250),0.45);
+    color: #fff;
+    transform: translateY(-1px);
+  }
+  .quick-play a:active { transform: scale(0.96); }
+  .quick-play a:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; }
+
+  .home-foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 0 60px;
+    font-size: 12px;
+    color: #64748b;
+  }
+  .home-foot a {
+    color: #94a3b8;
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: color .15s, border-color .15s;
+  }
+  .home-foot a:hover { color: var(--accent-light, #60a5fa); border-bottom-color: currentColor; }
+  .home-foot a:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; border-radius: 3px; }
+  .foot-dot { color: #475569; }
+
+  @keyframes logoFloat {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-9px) rotate(3deg); }
+  }
+  @keyframes orbitSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(0.78); }
+  }
+  @keyframes starTwinkle {
+    0%, 100% { opacity: 0.8; }
+    50% { opacity: 0.48; }
+  }
+
+  @media (max-width: 480px) {
+    body { padding: 10px 12px; }
+    .home { min-height: calc(100dvh - 20px); }
+    .brand img { width: 28px; height: 28px; }
+    .brand-name { font-size: 15px; letter-spacing: 1px; }
+    .me-name { max-width: 80px; }
+    .top-account .title-badge { max-width: 56px; }
+    .hero { padding: 12px 2px 14px; }
+    .logo-stage { width: 156px; height: 156px; margin-bottom: 12px; }
+    .hero-logo { width: 110px; height: 110px; }
+    .orbit-2 { inset: 18px; }
+    .hero-eyebrow { margin-bottom: 10px; font-size: 12px; }
+    .hero-title { font-size: clamp(42px, 13.5vw, 54px); }
+    .hero-tagline { margin-top: 10px; font-size: 14px; letter-spacing: .8px; }
+    .hero-actions { margin-top: 22px; }
+    .cta-primary { height: 48px; min-width: 200px; padding: 0 24px; font-size: 15px; }
+    .quick-play { margin-top: 18px; gap: 7px; }
+    .quick-play a { padding: 6px 11px; font-size: 12px; }
+    .home-foot { padding-bottom: 58px; }
+  }
+  @media (max-height: 640px) {
+    .logo-stage { width: 144px; height: 144px; margin-bottom: 10px; }
+    .hero-logo { width: 102px; height: 102px; }
+    .hero { padding-top: 8px; padding-bottom: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body::before,
+    .hero-logo,
+    .orbit-1,
+    .eyebrow-dot,
+    .title-badge { animation: none !important; }
+    .cta-primary, .cta-arrow, .quick-play a, .brand { transition: none; }
+    .cta-primary:hover { transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app home">
+  <header class="home-top">
+    <a class="brand" href="/" aria-label="芝士星球 首页">
+      <img src="/favicon.svg" alt="" width="30" height="30" draggable="false">
+      <span class="brand-name">芝士星球</span>
+    </a>
+    <a id="accountLink" class="account-link top-account" href="/login?=/" title="去登录">
+      <span class="avatar avatar-sm" id="meAvatar">👤</span>
+      <span class="me-name" id="meName">加载中…</span>
+      <span class="title-badge hidden" id="meTitle"></span>
+    </a>
+  </header>
+
+  <main class="hero">
+    <div class="logo-stage" aria-hidden="true">
+      <span class="orbit orbit-1"></span>
+      <span class="orbit orbit-2"></span>
+      <img class="hero-logo" src="/favicon.svg" alt="" width="132" height="132" draggable="false">
+    </div>
+    <p class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>欢迎来到芝士星球</p>
+    <h1 class="hero-title">芝士<span class="grad">星球</span></h1>
+    <p class="hero-tagline">游戏、工具，还有更多好玩的东西</p>
+    <div class="hero-actions">
+      <a href="/games/" class="cta-primary">
+        <span class="cta-icon" aria-hidden="true">🎮</span>
+        <span>进入游戏大厅</span>
+        <span class="cta-arrow" aria-hidden="true">→</span>
+      </a>
+    </div>
+    <nav class="quick-play" aria-label="热门小游戏">
+      <span class="quick-label">随便玩玩</span>
+      <a href="/games/saolei/">💣 扫雷</a>
+      <a href="/games/2048/">🔢 2048</a>
+      <a href="/games/chess/">♞ 国际象棋</a>
+      <a href="/games/wuziqi/">⚫ 五子棋</a>
+    </nav>
+  </main>
+
+  <footer class="home-foot">
+    <span>© 2026 芝士星球</span>
+    <span class="foot-dot" aria-hidden="true">·</span>
+    <a href="/terms/">用户协议</a>
+  </footer>
+</div>
+
+<script src="/games/shared.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var LOGIN_URL = '/login?=/';
+  var accountLinkEl = document.getElementById('accountLink');
+  var meAvatarEl = document.getElementById('meAvatar');
+  var meNameEl = document.getElementById('meName');
+  var meTitleEl = document.getElementById('meTitle');
+  var WZQ = window.WZQ;
+
+  function renderAccountGuest() {
+    accountLinkEl.href = LOGIN_URL;
+    accountLinkEl.title = '去登录';
+    meAvatarEl.textContent = '👤';
+    meNameEl.textContent = '登录';
+    meTitleEl.classList.add('hidden');
+    meTitleEl.textContent = '';
+  }
+
+  function renderAccountUser(me) {
+    accountLinkEl.href = '/user/';
+    accountLinkEl.title = '账号设置';
+    if (WZQ && typeof WZQ.renderAvatar === 'function') {
+      WZQ.renderAvatar(meAvatarEl, {
+        id: me.id,
+        avatar: me.avatar || '',
+        hasImg: String(me.avatar || '').indexOf('data:image/') === 0
+      });
+    } else if (String(me.avatar || '').indexOf('data:image/') === 0) {
+      var img = document.createElement('img');
+      img.src = me.avatar;
+      img.alt = me.nickname || '';
+      meAvatarEl.textContent = '';
+      meAvatarEl.appendChild(img);
+    } else {
+      meAvatarEl.textContent = me.avatar || '👤';
+    }
+    meNameEl.textContent = me.nickname || me.username || '玩家';
+    if (me.title) {
+      meTitleEl.textContent = me.title;
+      meTitleEl.title = '头衔：' + me.title;
+      meTitleEl.classList.remove('hidden');
+    } else {
+      meTitleEl.classList.add('hidden');
+      meTitleEl.textContent = '';
+    }
+  }
+
+  function loadMe() {
+    fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        if (data && data.ok && data.user) renderAccountUser(data.user);
+        else renderAccountGuest();
+      })
+      .catch(function () { renderAccountGuest(); });
+  }
+
+  loadMe();
+})();
+</script>
+</body>
+</html>

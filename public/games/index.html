@@ -4,7 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
-<title>游戏大厅</title>
+<title>游戏大厅 · 芝士星球</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/site-theme.css">
+<script src="/theme-init.js"></script>
 <style>
   * {
     box-sizing: border-box;
@@ -13,7 +16,7 @@
   }
   html, body { margin: 0; padding: 0; min-height: 100%; }
   body {
-    background: radial-gradient(1200px 600px at 50% -10%, #1e3a8a 0%, #0b1220 60%);
+    background: var(--site-bg, radial-gradient(1200px 600px at 50% -10%, #1e3a8a 0%, #0b1220 60%));
     background-attachment: fixed;
     color: #e2e8f0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -43,6 +46,26 @@
     letter-spacing: 1px;
     white-space: nowrap;
   }
+  .home-link {
+    grid-column: 1;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 9px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #cbd5e1;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .15s, color .15s, transform .1s;
+  }
+  .home-link:hover { background: rgba(255,255,255,0.12); color: #f1f5f9; }
+  .home-link:active { transform: scale(0.95); }
+  .home-link:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; }
   .account-link {
     display: inline-flex;
     align-items: center;
@@ -64,7 +87,7 @@
   .top-account:hover { background: rgba(255,255,255,0.06); }
   .top-account .title-badge { max-width: 72px; }
   .account-link:hover .me-name { color: #fff; }
-  .account-link:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; border-radius: 999px; }
+  .account-link:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; border-radius: 999px; }
   .avatar {
     width: 42px;
     height: 42px;
@@ -200,9 +223,9 @@
     border-radius: 999px;
     font-size: 12px;
     font-weight: 700;
-    color: #bfdbfe;
-    background: rgba(37,99,235,0.28);
-    border: 1px solid rgba(96,165,250,0.35);
+    color: var(--accent-pale, #bfdbfe);
+    background: rgba(var(--accent-rgb, 37, 99, 235),0.28);
+    border: 1px solid rgba(var(--accent-light-rgb, 96, 165, 250),0.35);
   }
   .rooms-sub { font-size: 12px; color: #94a3b8; white-space: nowrap; }
   .refresh-btn {
@@ -226,7 +249,7 @@
   }
   .refresh-btn:hover { background: rgba(255,255,255,0.12); color: #f1f5f9; }
   .refresh-btn:active { transform: scale(0.95); }
-  .refresh-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+  .refresh-btn:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; }
 
   .create-card {
     display: flex;
@@ -237,9 +260,9 @@
     margin-bottom: 12px;
     border-radius: 16px;
     background:
-      radial-gradient(420px 180px at 0% 0%, rgba(96,165,250,0.16), transparent 70%),
+      radial-gradient(420px 180px at 0% 0%, rgba(var(--accent-light-rgb, 96, 165, 250),0.16), transparent 70%),
       rgba(255,255,255,0.05);
-    border: 1px solid rgba(96,165,250,0.26);
+    border: 1px solid rgba(var(--accent-light-rgb, 96, 165, 250),0.26);
     box-shadow: 0 10px 30px rgba(2,6,23,0.35);
   }
   .create-text { min-width: 0; }
@@ -276,11 +299,11 @@
     transition: transform .1s, box-shadow .2s, background .15s, opacity .15s;
   }
   .btn.primary {
-    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    background: var(--accent-grad, linear-gradient(135deg, #2563eb, #1d4ed8));
     color: #fff;
-    box-shadow: 0 4px 14px rgba(37,99,235,0.35);
+    box-shadow: 0 4px 14px rgba(var(--accent-rgb, 37, 99, 235),0.35);
   }
-  .btn.primary:hover { box-shadow: 0 6px 18px rgba(37,99,235,0.5); }
+  .btn.primary:hover { box-shadow: 0 6px 18px rgba(var(--accent-rgb, 37, 99, 235),0.5); }
   .btn.primary:active { transform: scale(0.97); }
   .btn.primary:disabled { opacity: 0.6; cursor: default; box-shadow: none; transform: none; }
   .btn.ghost {
@@ -290,7 +313,7 @@
   }
   .btn.ghost:hover { background: rgba(255,255,255,0.12); color: #f1f5f9; }
   .btn.ghost:active { transform: scale(0.97); }
-  .btn:focus-visible, .copy-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+  .btn:focus-visible, .copy-btn:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; }
 
   .game-filters {
     display: flex;
@@ -320,11 +343,11 @@
   .game-filters.static .filter-btn { cursor: default; }
   .filter-btn:hover { background: rgba(255,255,255,0.1); color: #f1f5f9; }
   .filter-btn.active {
-    color: #dbeafe;
-    background: rgba(37,99,235,0.24);
-    border-color: rgba(96,165,250,0.45);
+    color: var(--accent-soft, #dbeafe);
+    background: rgba(var(--accent-rgb, 37, 99, 235),0.24);
+    border-color: rgba(var(--accent-light-rgb, 96, 165, 250),0.45);
   }
-  .filter-btn:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+  .filter-btn:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; }
 
   /* 房间列表 */
   .rooms-list { display: flex; flex-direction: column; gap: 12px; }
@@ -364,9 +387,9 @@
     border-radius: 999px;
     font-size: 11.5px;
     font-weight: 700;
-    color: #bfdbfe;
-    background: rgba(37,99,235,0.18);
-    border: 1px solid rgba(96,165,250,0.34);
+    color: var(--accent-pale, #bfdbfe);
+    background: rgba(var(--accent-rgb, 37, 99, 235),0.18);
+    border: 1px solid rgba(var(--accent-light-rgb, 96, 165, 250),0.34);
     white-space: nowrap;
   }
   .room-label { font-size: 12px; color: #64748b; letter-spacing: .5px; }
@@ -509,7 +532,7 @@
     border: 1px solid rgba(255,255,255,0.07);
     white-space: nowrap;
   }
-  .meta-chip.round { color: #bfdbfe; background: rgba(37,99,235,0.16); border-color: rgba(96,165,250,0.3); }
+  .meta-chip.round { color: var(--accent-pale, #bfdbfe); background: rgba(var(--accent-rgb, 37, 99, 235),0.16); border-color: rgba(var(--accent-light-rgb, 96, 165, 250),0.3); }
   .room-actions {
     display: flex;
     align-items: center;
@@ -564,12 +587,12 @@
   }
   .card.available:hover {
     background: rgba(255,255,255,0.09);
-    border-color: rgba(96,165,250,0.4);
-    box-shadow: 0 8px 28px rgba(37,99,235,0.3);
+    border-color: rgba(var(--accent-light-rgb, 96, 165, 250),0.4);
+    box-shadow: 0 8px 28px rgba(var(--accent-rgb, 37, 99, 235),0.3);
     transform: translateY(-3px);
   }
   .card.available:active { transform: scale(0.96); }
-  .card.available:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+  .card.available:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; }
   .card.disabled { opacity: 0.42; cursor: not-allowed; }
   .card .icon { font-size: 40px; margin-bottom: 10px; line-height: 1; }
   .card .name { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
@@ -666,10 +689,10 @@
     transition: transform .1s, box-shadow .2s, background .15s, opacity .15s;
   }
   .panel button.primary {
-    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    background: var(--accent-grad, linear-gradient(135deg, #2563eb, #1d4ed8));
     color: #fff;
   }
-  .panel button.primary:hover { box-shadow: 0 6px 18px rgba(37,99,235,0.45); }
+  .panel button.primary:hover { box-shadow: 0 6px 18px rgba(var(--accent-rgb, 37, 99, 235),0.45); }
   .panel button.primary:active { transform: scale(0.97); }
   .panel button.ghost {
     margin-top: 10px;
@@ -681,7 +704,7 @@
   .panel button.ghost:hover { background: rgba(255,255,255,0.13); color: #f1f5f9; }
   .panel button.ghost:active { transform: scale(0.97); }
   .panel button:disabled { opacity: 0.55; cursor: default; box-shadow: none; transform: none; }
-  .panel button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+  .panel button:focus-visible { outline: 2px solid var(--accent-mid, #93c5fd); outline-offset: 2px; }
 
   .picker-panel { max-width: 360px; text-align: left; }
   .picker-panel h2, .picker-panel > p { text-align: center; }
@@ -714,11 +737,11 @@
     animation: fadeUp 0.4s ease-out 0.18s both;
     transition: background .15s, border-color .15s, box-shadow .15s, opacity .15s;
   }
-  .game-option:hover { background: rgba(255,255,255,0.09); border-color: rgba(96,165,250,0.4); }
+  .game-option:hover { background: rgba(255,255,255,0.09); border-color: rgba(var(--accent-light-rgb, 96, 165, 250),0.4); }
   .game-option.selected {
-    background: rgba(37,99,235,0.2);
-    border-color: rgba(96,165,250,0.75);
-    box-shadow: 0 0 0 2px rgba(96,165,250,0.16);
+    background: rgba(var(--accent-rgb, 37, 99, 235),0.2);
+    border-color: rgba(var(--accent-light-rgb, 96, 165, 250),0.75);
+    box-shadow: 0 0 0 2px rgba(var(--accent-light-rgb, 96, 165, 250),0.16);
   }
   .game-option:disabled { cursor: default; opacity: 0.6; }
   .game-option .go-icon { font-size: 26px; line-height: 1; flex-shrink: 0; }
@@ -740,8 +763,8 @@
   }
   .game-option.selected .go-check {
     color: #fff;
-    background: #2563eb;
-    border-color: #60a5fa;
+    background: var(--accent-solid, #2563eb);
+    border-color: var(--accent-light, #60a5fa);
   }
 
   @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
@@ -775,7 +798,7 @@
     padding: 10px 16px;
     border-radius: 12px;
     background: rgba(15,23,42,0.96);
-    border: 1px solid rgba(96,165,250,0.35);
+    border: 1px solid rgba(var(--accent-light-rgb, 96, 165, 250),0.35);
     box-shadow: 0 10px 30px rgba(0,0,0,0.45);
     color: #e2e8f0;
     font-size: 13px;
@@ -830,6 +853,7 @@
 <body>
 <div class="app">
   <div class="topbar">
+    <a href="/" class="home-link" title="返回芝士星球首页">← 首页</a>
     <h1>🎮 游戏大厅</h1>
     <a id="accountLink" class="account-link top-account" href="/login?=/games/" title="去登录">
       <span class="avatar avatar-sm" id="meAvatar">👤</span>
