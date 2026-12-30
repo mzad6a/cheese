@@ -17,6 +17,7 @@
   html, body { margin: 0; padding: 0; min-height: 100%; }
   body {
     background: var(--site-bg, radial-gradient(1200px 600px at 50% -10%, #1e3a8a 0%, #0b1220 60%));
+    background-attachment: fixed;
     color: #e2e8f0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     padding: 12px;
@@ -111,16 +112,138 @@
     color: #94a3b8;
     font-size: 13px;
     line-height: 1;
-    transition: transform .2s;
+    transition: transform .28s cubic-bezier(.2,.8,.2,1);
   }
   .card.collapsed .card-chevron { transform: rotate(-90deg); }
+  /* 折叠/展开平滑动画：grid-template-rows 0fr ↔ 1fr，内容高度自适应 */
+  .card-body-wrap {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows .28s cubic-bezier(.2,.8,.2,1);
+  }
+  .card.collapsed .card-body-wrap { grid-template-rows: 0fr; }
+  .card-body-inner {
+    min-height: 0;
+    overflow: hidden;
+    visibility: visible;
+    transition: visibility 0s linear 0s;
+  }
+  .card.collapsed .card-body-inner {
+    visibility: hidden;
+    transition: visibility 0s linear .28s;
+  }
   .card-body { padding: 0 20px 20px; }
-  .card.collapsed .card-body { display: none; }
   .card-desc {
     margin: 0;
     font-size: 12px;
     line-height: 1.7;
     color: #64748b;
+  }
+
+  /* 外观主题（内嵌） */
+  .theme-options { margin-top: 14px; }
+  .theme-options .ct-grid { gap: 9px; }
+  .theme-options .ct-option { padding: 9px; }
+  .appearance-note {
+    margin: 12px 0 0;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: #64748b;
+  }
+
+  /* 用户反馈 */
+  .sub-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .text-btn {
+    border: none;
+    background: transparent;
+    color: var(--accent-mid, #93c5fd);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .text-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  .text-btn:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; }
+  .text-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .feedback-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin-top: 10px;
+  }
+  .feedback-empty {
+    padding: 14px 12px;
+    border-radius: 10px;
+    background: rgba(var(--surface-rgb, 11, 18, 32),0.3);
+    border: 1px dashed rgba(255,255,255,0.1);
+    color: #64748b;
+    font-size: 12.5px;
+    line-height: 1.6;
+    text-align: center;
+  }
+  .feedback-item {
+    padding: 12px 13px;
+    border-radius: 10px;
+    background: rgba(var(--surface-rgb, 11, 18, 32),0.35);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .feedback-item-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #94a3b8;
+  }
+  .feedback-item-user {
+    color: #e2e8f0;
+    font-weight: 600;
+    word-break: break-all;
+  }
+  .feedback-item-id {
+    color: #64748b;
+    font-size: 11.5px;
+    word-break: break-all;
+  }
+  .feedback-item-title {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    color: #fde68a;
+    background: rgba(245,158,11,0.16);
+    border: 1px solid rgba(245,158,11,0.4);
+  }
+  .feedback-item-time {
+    margin-left: auto;
+    color: #64748b;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .feedback-item-content {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.75;
+    color: #cbd5e1;
+    white-space: pre-wrap;
+    word-break: break-word;
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   /* 字段 */
@@ -431,6 +554,9 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .title-badge, .title-badge::after { animation: none; }
+    .card, .form-msg { animation: none; }
+    .card-chevron, .card-body-wrap { transition: none; }
+    .card.collapsed .card-body-inner { transition-delay: 0s; }
   }
   .title-display-row {
     display: flex;
@@ -521,7 +647,9 @@
         <span class="card-head-title">账号信息</span>
         <span class="card-chevron">▾</span>
       </button>
-      <div class="card-body" id="bodyInfo">
+      <div class="card-body-wrap" id="bodyInfo">
+        <div class="card-body-inner">
+          <div class="card-body">
         <div class="field">
           <span class="field-label">用户名</span>
           <div id="usernameText" class="readonly-value">—</div>
@@ -575,6 +703,55 @@
           <div id="signatureMsg" class="form-msg hidden"></div>
           <button id="signatureSave" type="button" class="submit-btn">保存个性签名</button>
         </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 界面外观（默认折叠） -->
+    <section class="card collapsed" id="cardAppearance">
+      <button type="button" class="card-head" id="toggleAppearance" aria-expanded="false" aria-controls="bodyAppearance">
+        <span class="card-head-title">界面外观</span>
+        <span class="card-chevron">▾</span>
+      </button>
+      <div class="card-body-wrap" id="bodyAppearance">
+        <div class="card-body-inner">
+          <div class="card-body">
+            <p class="card-desc">挑一个喜欢的主题，点一下立即生效，并自动保存在当前浏览器。</p>
+            <div id="themeOptions" class="theme-options"></div>
+            <p class="appearance-note">💾 仅保存在当前浏览器，不会上传；换设备或清除浏览器数据后需要重新选择。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 用户反馈（默认折叠） -->
+    <section class="card collapsed" id="cardFeedback">
+      <button type="button" class="card-head" id="toggleFeedback" aria-expanded="false" aria-controls="bodyFeedback">
+        <span class="card-head-title">用户反馈</span>
+        <span class="card-chevron">▾</span>
+      </button>
+      <div class="card-body-wrap" id="bodyFeedback">
+        <div class="card-body-inner">
+          <div class="card-body">
+            <p class="card-desc">遇到问题、发现 Bug，或者有什么好玩的想法？欢迎告诉我们。</p>
+            <div class="field">
+              <label class="field-label" for="feedbackInput">反馈内容</label>
+              <textarea id="feedbackInput" maxlength="1000" rows="4" spellcheck="false" placeholder="请尽量描述清楚发生了什么，或你希望增加什么功能…"></textarea>
+              <div class="field-foot">
+                <span class="field-note">站长会认真阅读每一条反馈</span>
+                <span id="feedbackCount" class="char-count">0/1000</span>
+              </div>
+            </div>
+            <div id="feedbackMsg" class="form-msg hidden"></div>
+            <button id="feedbackSubmit" type="button" class="submit-btn">提交反馈</button>
+            <div class="sub-head">
+              <span class="field-label" style="margin:0;">我的反馈</span>
+              <button id="myFeedbackRefresh" type="button" class="text-btn">刷新</button>
+            </div>
+            <div id="myFeedbackList" class="feedback-list"><div class="feedback-empty">展开后加载…</div></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -584,7 +761,9 @@
         <span class="card-head-title">修改密码</span>
         <span class="card-chevron">▾</span>
       </button>
-      <div class="card-body" id="bodyPassword">
+      <div class="card-body-wrap" id="bodyPassword">
+        <div class="card-body-inner">
+          <div class="card-body">
         <p class="card-desc">修改成功后，其他设备上的登录会全部失效。</p>
         <div class="field">
           <label class="field-label" for="currentPassword">当前密码</label>
@@ -610,6 +789,8 @@
         <div id="passwordMsg" class="form-msg hidden"></div>
         <button id="passwordSave" type="button" class="submit-btn">修改密码</button>
       </div>
+        </div>
+      </div>
     </section>
 
     <!-- 登录凭证（默认折叠） -->
@@ -618,10 +799,35 @@
         <span class="card-head-title">登录凭证</span>
         <span class="card-chevron">▾</span>
       </button>
-      <div class="card-body" id="bodyCredential">
+      <div class="card-body-wrap" id="bodyCredential">
+        <div class="card-body-inner">
+          <div class="card-body">
         <p class="card-desc">登录凭证是保存在本机浏览器 Cookie 中的自动登录令牌。重置后，所有其他设备上的登录会立即失效，当前设备会换发新的凭证并保持登录。</p>
         <div id="resetMsg" class="form-msg hidden"></div>
         <button id="resetCred" type="button" class="secondary-btn">重置登录凭证</button>
+      </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 全部用户反馈（仅用户编号 1 可见，默认折叠） -->
+    <section class="card collapsed hidden" id="cardFeedbackAdmin">
+      <button type="button" class="card-head" id="toggleFeedbackAdmin" aria-expanded="false" aria-controls="bodyFeedbackAdmin">
+        <span class="card-head-title">用户反馈管理<span class="admin-tag">站长</span></span>
+        <span class="card-chevron">▾</span>
+      </button>
+      <div class="card-body-wrap" id="bodyFeedbackAdmin">
+        <div class="card-body-inner">
+          <div class="card-body">
+            <p class="card-desc">所有用户提交的反馈，按时间倒序显示。<span id="adminFeedbackCount"></span></p>
+            <div class="field-foot" style="margin-top:12px;">
+              <span class="field-note" style="margin-top:0;">仅用户编号 #1 可以查看</span>
+              <button id="adminFeedbackRefresh" type="button" class="small-btn">刷新列表</button>
+            </div>
+            <div id="adminFeedbackMsg" class="form-msg hidden"></div>
+            <div id="adminFeedbackList" class="feedback-list"><div class="feedback-empty">展开后加载…</div></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -631,7 +837,9 @@
         <span class="card-head-title">头衔管理<span class="admin-tag">管理员</span></span>
         <span class="card-chevron">▾</span>
       </button>
-      <div class="card-body" id="bodyAdmin">
+      <div class="card-body-wrap" id="bodyAdmin">
+        <div class="card-body-inner">
+          <div class="card-body">
         <p class="card-desc">给指定用户编号授予头衔，头衔会显示在其昵称右侧（主页和大厅）。头衔留空并保存即可清除。</p>
         <div class="field">
           <label class="field-label" for="adminUserId">用户编号</label>
@@ -645,6 +853,8 @@
         <div id="adminMsg" class="form-msg hidden"></div>
         <button id="adminTitleSave" type="button" class="submit-btn">保存头衔</button>
       </div>
+        </div>
+      </div>
     </section>
 
     <!-- 注销账号（默认折叠） -->
@@ -653,7 +863,9 @@
         <span class="card-head-title">注销账号</span>
         <span class="card-chevron">▾</span>
       </button>
-      <div class="card-body" id="bodyDelete">
+      <div class="card-body-wrap" id="bodyDelete">
+        <div class="card-body-inner">
+          <div class="card-body">
         <p class="card-desc">注销后账号无法恢复：个人资料、头像、个性签名会被永久删除，所有设备上的登录都会失效，用户名和昵称也会被释放。</p>
         <div class="field">
           <label class="field-label" for="deleteConfirmInput">输入「注销」以确认</label>
@@ -669,6 +881,8 @@
         <div id="deleteMsg" class="form-msg hidden"></div>
         <button id="deleteAccountBtn" type="button" class="danger-btn">永久注销账号</button>
       </div>
+        </div>
+      </div>
     </section>
 
     <button id="logoutBtn" type="button" class="logout-btn">退出登录</button>
@@ -676,6 +890,7 @@
   </div>
 </div>
 
+<script src="/theme-picker.js"></script>
 <script>
 (function () {
   'use strict';
@@ -765,9 +980,23 @@
   var deleteMsg = document.getElementById('deleteMsg');
   var logoutBtn = document.getElementById('logoutBtn');
   var logoutMsg = document.getElementById('logoutMsg');
+  var themeOptions = document.getElementById('themeOptions');
+  var feedbackInput = document.getElementById('feedbackInput');
+  var feedbackCount = document.getElementById('feedbackCount');
+  var feedbackSubmit = document.getElementById('feedbackSubmit');
+  var feedbackMsg = document.getElementById('feedbackMsg');
+  var myFeedbackRefresh = document.getElementById('myFeedbackRefresh');
+  var myFeedbackList = document.getElementById('myFeedbackList');
+  var cardFeedbackAdmin = document.getElementById('cardFeedbackAdmin');
+  var adminFeedbackRefresh = document.getElementById('adminFeedbackRefresh');
+  var adminFeedbackCount = document.getElementById('adminFeedbackCount');
+  var adminFeedbackList = document.getElementById('adminFeedbackList');
+  var adminFeedbackMsg = document.getElementById('adminFeedbackMsg');
 
   var currentUser = null;
   var avatarBusy = false;
+  var feedbackBusy = false;
+  var adminFeedbackLoading = false;
 
   /* ---------------- 消息 ---------------- */
 
@@ -781,13 +1010,244 @@
     el.textContent = '';
   }
 
+  /* ---------------- 界面外观 ---------------- */
+
+  if (window.CheeseThemePicker) {
+    window.CheeseThemePicker.renderInline(themeOptions);
+  }
+
+  /* ---------------- 用户反馈 ---------------- */
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function formatDateTime(ts) {
+    var sec = Number(ts);
+    if (!Number.isFinite(sec) || sec <= 0) return '';
+    var d = new Date(sec * 1000);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+      ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function checkFeedback(value) {
+    if (typeof value !== 'string') return { ok: false, message: '反馈内容格式不正确' };
+    var v = value.replace(/\r\n/g, '\n').trim();
+    if (INVISIBLE_RE.test(v.replace(/[\n\t]/g, ''))) {
+      return { ok: false, message: '反馈内容不能包含零宽空格、控制字符等不可见字符' };
+    }
+    var len = Array.from(v).length;
+    if (len < 2) return { ok: false, message: '请至少填写 2 个字的反馈内容' };
+    if (len > 1000) return { ok: false, message: '反馈内容最多 1000 个字' };
+    return { ok: true, value: v };
+  }
+
+  function updateFeedbackCount() {
+    if (!feedbackCount || !feedbackInput) return;
+    feedbackCount.textContent = Array.from(feedbackInput.value.trim()).length + '/1000';
+  }
+
+  function createFeedbackItem(item, showUser) {
+    var wrap = document.createElement('article');
+    wrap.className = 'feedback-item';
+
+    var head = document.createElement('div');
+    head.className = 'feedback-item-head';
+
+    if (showUser) {
+      var userSpan = document.createElement('span');
+      userSpan.className = 'feedback-item-user';
+      userSpan.textContent = item.nickname || item.username || '已注销用户';
+      head.appendChild(userSpan);
+
+      var idSpan = document.createElement('span');
+      idSpan.className = 'feedback-item-id';
+      idSpan.textContent = '#' + item.userId + (item.username ? ' @' + item.username : '');
+      head.appendChild(idSpan);
+
+      if (item.title) {
+        var titleSpan = document.createElement('span');
+        titleSpan.className = 'feedback-item-title';
+        titleSpan.textContent = item.title;
+        head.appendChild(titleSpan);
+      }
+    } else {
+      var mineSpan = document.createElement('span');
+      mineSpan.className = 'feedback-item-user';
+      mineSpan.textContent = '我的反馈';
+      head.appendChild(mineSpan);
+    }
+
+    var timeSpan = document.createElement('span');
+    timeSpan.className = 'feedback-item-time';
+    timeSpan.textContent = formatDateTime(item.createdAt);
+    head.appendChild(timeSpan);
+
+    var content = document.createElement('p');
+    content.className = 'feedback-item-content';
+    content.textContent = item.content;
+
+    wrap.appendChild(head);
+    wrap.appendChild(content);
+    return wrap;
+  }
+
+  function renderFeedbackList(el, items, showUser, emptyText) {
+    el.innerHTML = '';
+    if (!items || !items.length) {
+      var empty = document.createElement('div');
+      empty.className = 'feedback-empty';
+      empty.textContent = emptyText;
+      el.appendChild(empty);
+      return;
+    }
+    items.forEach(function (item) {
+      el.appendChild(createFeedbackItem(item, showUser));
+    });
+  }
+
+  function loadMyFeedback() {
+    if (!currentUser || !myFeedbackList) return;
+    myFeedbackList.innerHTML = '<div class="feedback-empty">加载中…</div>';
+    fetch('/api/feedback', { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (data) {
+          return { status: r.status, data: data };
+        });
+      })
+      .then(function (res) {
+        if (res.data && res.data.ok) {
+          renderFeedbackList(myFeedbackList, res.data.feedback || [], false, '你还没有提交过反馈');
+        } else if (res.status === 401) {
+          myFeedbackList.innerHTML = '<div class="feedback-empty">登录状态已失效，请重新登录</div>';
+        } else {
+          myFeedbackList.innerHTML = '<div class="feedback-empty">加载失败，请稍后重试</div>';
+        }
+      })
+      .catch(function () {
+        myFeedbackList.innerHTML = '<div class="feedback-empty">网络异常，请检查网络后重试</div>';
+      });
+  }
+
+  function loadAdminFeedback() {
+    if (!cardFeedbackAdmin || String(currentUser && currentUser.id) !== '1') return;
+    if (adminFeedbackLoading) return;
+    adminFeedbackLoading = true;
+    hideMsg(adminFeedbackMsg);
+    adminFeedbackRefresh.disabled = true;
+    adminFeedbackRefresh.textContent = '加载中…';
+    adminFeedbackList.innerHTML = '<div class="feedback-empty">加载中…</div>';
+    fetch('/api/admin/feedback', { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (data) {
+          return { status: r.status, data: data };
+        });
+      })
+      .then(function (res) {
+        adminFeedbackLoading = false;
+        adminFeedbackRefresh.disabled = false;
+        adminFeedbackRefresh.textContent = '刷新列表';
+        if (res.data && res.data.ok) {
+          var list = res.data.feedback || [];
+          var total = (res.data.total === undefined || res.data.total === null) ? list.length : res.data.total;
+          adminFeedbackCount.textContent = ' 共 ' + total + ' 条';
+          renderFeedbackList(adminFeedbackList, list, true, '还没有用户提交过反馈');
+        } else if (res.status === 403) {
+          showMsg(adminFeedbackMsg, '只有用户编号 #1 可以查看全部反馈', 'error');
+          adminFeedbackCount.textContent = '';
+          adminFeedbackList.innerHTML = '<div class="feedback-empty">无权查看</div>';
+        } else if (res.status === 401) {
+          showMsg(adminFeedbackMsg, '登录状态已失效，请重新登录', 'error');
+          adminFeedbackList.innerHTML = '<div class="feedback-empty">登录状态已失效</div>';
+        } else {
+          showMsg(adminFeedbackMsg, (res.data && res.data.message) || '加载失败，请稍后重试', 'error');
+          adminFeedbackList.innerHTML = '<div class="feedback-empty">加载失败，请稍后重试</div>';
+        }
+      })
+      .catch(function () {
+        adminFeedbackLoading = false;
+        adminFeedbackRefresh.disabled = false;
+        adminFeedbackRefresh.textContent = '刷新列表';
+        showMsg(adminFeedbackMsg, '网络异常，请检查网络后重试', 'error');
+        adminFeedbackList.innerHTML = '<div class="feedback-empty">网络异常，请检查网络后重试</div>';
+      });
+  }
+
+  feedbackInput.addEventListener('input', updateFeedbackCount);
+  updateFeedbackCount();
+
+  feedbackSubmit.addEventListener('click', function () {
+    if (feedbackBusy) return;
+    hideMsg(feedbackMsg);
+    var check = checkFeedback(feedbackInput.value);
+    if (!check.ok) {
+      showMsg(feedbackMsg, check.message, 'error');
+      feedbackInput.focus();
+      return;
+    }
+    feedbackBusy = true;
+    feedbackSubmit.disabled = true;
+    feedbackSubmit.textContent = '提交中…';
+    fetch('/api/feedback', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: check.value })
+    })
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (data) {
+        feedbackBusy = false;
+        feedbackSubmit.disabled = false;
+        feedbackSubmit.textContent = '提交反馈';
+        if (data && data.ok) {
+          feedbackInput.value = '';
+          updateFeedbackCount();
+          showMsg(feedbackMsg, '反馈已提交，感谢你的建议！', 'ok');
+          loadMyFeedback();
+        } else if (data && data.code === 'UNAUTHORIZED') {
+          showMsg(feedbackMsg, '登录状态已失效，请重新登录', 'error');
+        } else {
+          showMsg(feedbackMsg, (data && data.message) || '提交失败，请稍后再试', 'error');
+        }
+      })
+      .catch(function () {
+        feedbackBusy = false;
+        feedbackSubmit.disabled = false;
+        feedbackSubmit.textContent = '提交反馈';
+        showMsg(feedbackMsg, '网络异常，请检查网络后重试', 'error');
+      });
+  });
+
+  myFeedbackRefresh.addEventListener('click', loadMyFeedback);
+  adminFeedbackRefresh.addEventListener('click', loadAdminFeedback);
+
   /* ---------------- 折叠 / 收起 ---------------- */
+
+  function syncCollapsedState(card) {
+    var collapsed = card.classList.contains('collapsed');
+    var btn = card.querySelector('.card-head');
+    if (btn) btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    var wrap = card.querySelector('.card-body-wrap');
+    if (wrap) {
+      if (collapsed) wrap.setAttribute('inert', '');
+      else wrap.removeAttribute('inert');
+    }
+  }
+
+  document.querySelectorAll('.card').forEach(function (card) {
+    syncCollapsedState(card);
+  });
 
   document.querySelectorAll('.card-head').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var card = btn.closest('.card');
-      var collapsed = card.classList.toggle('collapsed');
-      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      if (!card) return;
+      var willCollapse = !card.classList.contains('collapsed');
+      card.classList.toggle('collapsed', willCollapse);
+      syncCollapsedState(card);
+      if (!willCollapse) {
+        if (card.id === 'cardFeedback') loadMyFeedback();
+        if (card.id === 'cardFeedbackAdmin') loadAdminFeedback();
+      }
     });
   });
 
@@ -999,6 +1459,7 @@
         renderTitle();
         renderAvatar();
         if (currentUser.isAdmin) cardAdmin.classList.remove('hidden');
+        if (String(currentUser.id) === '1') cardFeedbackAdmin.classList.remove('hidden');
         loading.classList.add('hidden');
         page.classList.remove('hidden');
       } else {

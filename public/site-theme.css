@@ -1,41 +1,7 @@
-/* 芝士星球 · 主题切换器（悬浮按钮 + 弹窗） */
-.ct-fab {
-  position: fixed;
-  right: 14px;
-  bottom: max(14px, env(safe-area-inset-bottom));
-  z-index: 90;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 42px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(255,255,255,0.16);
-  background: rgba(11,18,32,0.82);
-  color: #e2e8f0;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: .5px;
-  line-height: 1;
-  cursor: pointer;
-  box-shadow: 0 10px 26px rgba(0,0,0,0.38), 0 0 0 1px rgba(255,255,255,0.03) inset;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  transition: transform .15s ease, background .15s ease, border-color .15s ease, box-shadow .2s ease;
-  -webkit-user-select: none;
-  user-select: none;
-}
-.ct-fab:hover {
-  background: rgba(21,29,46,0.95);
-  border-color: var(--accent-light, #60a5fa);
-  box-shadow: 0 12px 30px rgba(0,0,0,0.45), 0 0 0 3px rgba(var(--accent-rgb, 37, 99, 235), 0.18);
-  transform: translateY(-2px);
-}
-.ct-fab:active { transform: scale(0.95); }
-.ct-fab:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; }
-.ct-fab-icon { font-size: 16px; line-height: 1; }
+/* 芝士星球 · 主题选择器（首页弹窗 + 账号设置内嵌） */
+
+/* 全站背景光晕固定在视口，滚动页面时不会跟着移动 */
+html body { background-attachment: fixed !important; }
 
 .ct-overlay {
   position: fixed;
@@ -234,21 +200,12 @@
 }
 
 @media (max-width: 480px) {
-  .ct-fab {
-    right: 10px;
-    bottom: max(10px, env(safe-area-inset-bottom));
-    width: 42px;
-    height: 42px;
-    padding: 0;
-    font-size: 12.5px;
-  }
-  .ct-fab-label { display: none; }
   .ct-panel { padding: 16px; border-radius: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ct-fab, .ct-option, .ct-done, .ct-restore { transition: none; }
+  .ct-option, .ct-done, .ct-restore { transition: none; }
   .ct-overlay, .ct-panel { animation: none; }
 }
 @media print {
-  .ct-fab, .ct-overlay { display: none !important; }
+  .ct-overlay { display: none !important; }
 }

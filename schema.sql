@@ -33,3 +33,13 @@ CREATE TABLE IF NOT EXISTS auth_attempts (
 );
 CREATE INDEX IF NOT EXISTS idx_attempts_lookup ON auth_attempts(action, key, created_at);
 CREATE INDEX IF NOT EXISTS idx_attempts_created ON auth_attempts(created_at);
+
+-- 用户反馈（登录用户提交；用户编号 #1 可查看全部）
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  content TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at);

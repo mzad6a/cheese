@@ -89,6 +89,40 @@
     letter-spacing: 1.5px;
     white-space: nowrap;
   }
+  .home-top-right {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    margin-right: -6px;
+  }
+  .home-theme-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex-shrink: 0;
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.055);
+    color: #cbd5e1;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: .5px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s, transform .15s;
+  }
+  .home-theme-btn:hover {
+    background: rgba(var(--accent-rgb, 37, 99, 235), 0.2);
+    border-color: rgba(var(--accent-light-rgb, 96, 165, 250), 0.45);
+    color: #fff;
+  }
+  .home-theme-btn:active { transform: scale(0.94); }
+  .home-theme-btn:focus-visible { outline: 2px solid var(--accent-light, #60a5fa); outline-offset: 2px; }
   .account-link {
     display: inline-flex;
     align-items: center;
@@ -101,7 +135,7 @@
   .top-account {
     justify-content: flex-end;
     padding: 4px 6px;
-    margin-right: -6px;
+    margin-right: 0;
     border-radius: 999px;
     transition: background .15s;
   }
@@ -408,7 +442,9 @@
     .home { min-height: calc(100dvh - 20px); }
     .brand img { width: 28px; height: 28px; }
     .brand-name { font-size: 15px; letter-spacing: 1px; }
-    .me-name { max-width: 80px; }
+    .home-theme-btn { width: 34px; height: 34px; padding: 0; }
+    .home-theme-label { display: none; }
+    .me-name { max-width: 72px; }
     .top-account .title-badge { max-width: 56px; }
     .hero { padding: 12px 2px 14px; }
     .logo-stage { width: 156px; height: 156px; margin-bottom: 12px; }
@@ -446,11 +482,16 @@
       <img src="/favicon.svg" alt="" width="30" height="30" draggable="false">
       <span class="brand-name">芝士星球</span>
     </a>
-    <a id="accountLink" class="account-link top-account" href="/login?=/" title="去登录">
-      <span class="avatar avatar-sm" id="meAvatar">👤</span>
-      <span class="me-name" id="meName">加载中…</span>
-      <span class="title-badge hidden" id="meTitle"></span>
-    </a>
+    <div class="home-top-right">
+      <button id="homeThemeBtn" class="home-theme-btn" type="button" title="修改界面外观" aria-label="修改界面外观" aria-haspopup="dialog" aria-expanded="false">
+        <span aria-hidden="true">🎨</span><span class="home-theme-label">外观</span>
+      </button>
+      <a id="accountLink" class="account-link top-account" href="/login?=/" title="去登录">
+        <span class="avatar avatar-sm" id="meAvatar">👤</span>
+        <span class="me-name" id="meName">加载中…</span>
+        <span class="title-badge hidden" id="meTitle"></span>
+      </a>
+    </div>
   </header>
 
   <main class="hero">
@@ -486,9 +527,17 @@
 </div>
 
 <script src="/games/shared.js"></script>
+<script src="/theme-picker.js"></script>
 <script>
 (function () {
   'use strict';
+
+  var homeThemeBtn = document.getElementById('homeThemeBtn');
+  if (homeThemeBtn) {
+    homeThemeBtn.addEventListener('click', function () {
+      if (window.CheeseThemePicker) window.CheeseThemePicker.openModal(homeThemeBtn);
+    });
+  }
 
   var LOGIN_URL = '/login?=/';
   var accountLinkEl = document.getElementById('accountLink');
