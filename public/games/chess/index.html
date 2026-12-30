@@ -1461,9 +1461,18 @@
   /* 局面重复键（用于三次重复局面和棋）：棋盘 + 行棋方 + 易位权 + 吃过路兵目标格 */
   function positionKey(state) {
     const c = state.castling || {};
-    return state.board.join('') + '|' + state.turn + '|' +
-      (c.wk ? 'K' : '') + (c.wq ? 'Q' : '') + (c.bk ? 'k' : '') + (c.bq ? 'q' : '') + '|' +
-      (typeof state.ep === 'number' ? state.ep : -1);
+    // 用固定 64 个字符表示棋盘（空格用 '.' 占位），避免 join('') 丢失棋子所在格
+    const boardKey = state.board.map(function (p) { return p || '.'; }).join('');
+    // 吃过路兵目标格只有在当前行棋方确实能合法吃过路兵时才影响局面（FIDE 规则）
+    let epKey = -1;
+    if (typeof state.ep === 'number' && state.ep >= 0) {
+      const moves = generateMoves(state);
+      for (let i = 0; i < moves.length; i++) {
+        if (moves[i].flags && moves[i].flags.ep) { epKey = state.ep; break; }
+      }
+    }
+    return boardKey + '|' + state.turn + '|' +
+      (c.wk ? 'K' : '') + (c.wq ? 'Q' : '') + (c.bk ? 'k' : '') + (c.bq ? 'q' : '') + '|' + epKey;
   }
 
   const ChessEngine = {
