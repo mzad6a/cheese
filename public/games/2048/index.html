@@ -790,6 +790,9 @@
     if (!vec || state.busy || state.over) return;
     if (state.won && !state.keepPlaying) return;
 
+    // 新的一次移动开始：上一轮合成的方块恢复参与合并的资格
+    for (const t of state.tiles) t.spawnedByMerge = false;
+
     const rows = [0, 1, 2, 3];
     const cols = [0, 1, 2, 3];
     if (vec[0] === 1) rows.reverse();
