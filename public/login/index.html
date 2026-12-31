@@ -101,13 +101,11 @@
     transition: background .15s, color .15s, box-shadow .2s;
   }
   .tab:hover { color: #e2e8f0; }
-  .tab:active { transform: scale(0.98); }
   .tab.active {
     background: var(--accent-grad, linear-gradient(135deg, #2563eb, #1d4ed8));
     color: #fff;
-    box-shadow: 0 4px 14px rgba(var(--accent-rgb, 37, 99, 235),0.4), 0 0 0 1px rgba(255,255,255,0.16) inset;
+    box-shadow: 0 4px 14px rgba(var(--accent-rgb, 37, 99, 235),0.4);
   }
-  .tab.active:hover { color: #fff; filter: brightness(1.05); }
 
   /* 表单 */
   .form { padding-top: 2px; }
@@ -323,7 +321,7 @@
     .tab { transition: none; }
   }
 </style>
-<link rel="stylesheet" href="/site-ui.css">
+<link rel="stylesheet" href="/prompt-ui.css">
 </head>
 <body>
 <div class="app">
@@ -408,6 +406,7 @@
   </div>
 </div>
 
+<script src="/prompt-ui.js"></script>
 <script>
 (function () {
   'use strict';
@@ -507,14 +506,18 @@
 
   /* ---------------- 消息 / 按钮状态 ---------------- */
 
-  function showMsg(el, text, type) {
-    el.textContent = text;
-    el.className = 'form-msg ' + (type === 'ok' ? 'ok' : 'error');
+  function msgTextOf(el) {
+    var t = el.querySelector('.prompt-text');
+    return t ? t.textContent : el.textContent;
   }
 
-  function hideMsg(el) {
-    el.className = 'form-msg hidden';
-    el.textContent = '';
+  function showMsg(el, text, type) {
+    el.className = 'form-msg ' + (type === 'ok' ? 'ok' : 'error');
+    window.PromptUI.show(el, text);
+  }
+
+  function hideMsg(el, immediate) {
+    window.PromptUI.hide(el, immediate);
   }
 
   function setBusy(btn, busy, text) {
@@ -540,7 +543,7 @@
     input.addEventListener('change', function () {
       if (input.checked) {
         row.classList.remove('invalid');
-        if (msgEl.textContent === AGREE_MSG) hideMsg(msgEl);
+        if (msgTextOf(msgEl) === AGREE_MSG) hideMsg(msgEl);
       }
     });
   }

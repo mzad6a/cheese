@@ -628,7 +628,7 @@
     to   { opacity: 1; transform: translateY(0); }
   }
 </style>
-<link rel="stylesheet" href="/site-ui.css">
+<link rel="stylesheet" href="/prompt-ui.css">
 </head>
 <body>
 <div class="app">
@@ -891,6 +891,7 @@
   </div>
 </div>
 
+<script src="/prompt-ui.js"></script>
 <script src="/theme-picker.js"></script>
 <script>
 (function () {
@@ -1002,13 +1003,12 @@
   /* ---------------- 消息 ---------------- */
 
   function showMsg(el, text, type) {
-    el.textContent = text;
     el.className = 'form-msg ' + (type === 'ok' ? 'ok' : 'error');
+    window.PromptUI.show(el, text);
   }
 
-  function hideMsg(el) {
-    el.className = 'form-msg hidden';
-    el.textContent = '';
+  function hideMsg(el, immediate) {
+    window.PromptUI.hide(el, immediate);
   }
 
   /* ---------------- 界面外观 ---------------- */
@@ -1426,8 +1426,7 @@
     loading.classList.add('hidden');
     page.classList.add('hidden');
     topHomeLink.classList.add('hidden');
-    loadError.textContent = '加载账号信息失败，请检查网络后重试';
-    loadError.className = 'form-msg error';
+    showMsg(loadError, '加载账号信息失败，请检查网络后重试', 'error');
   }
 
   function updateSignatureCount() {

@@ -1,0 +1,150 @@
+/* 芝士星球 · 提示消息统一样式
+ * 1. 所有提示（表单提示 / 错误提示 / 聊天提示 / 轻提示）最右侧带关闭按钮 ×
+ * 2. 提示出现、关闭（含点击 × 与自动消失）都有过渡动画，收起时高度平滑折叠
+ * 在页面自身样式之后加载。
+ */
+
+.prompt-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* 提高优先级，覆盖各页面通用 button / .panel button 规则（宽 100%、内边距、进入动画等） */
+.prompt-close,
+.form-msg .prompt-close,
+.form-error .prompt-close,
+.chat-error .prompt-close,
+.toast .prompt-close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 0;
+  margin: -1px -3px -1px 0;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1;
+  animation: none;
+  cursor: pointer;
+  opacity: .62;
+  transition: opacity .15s ease, background .15s ease, transform .12s cubic-bezier(.2, .8, .2, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.prompt-close:hover,
+.form-msg .prompt-close:hover,
+.form-error .prompt-close:hover,
+.chat-error .prompt-close:hover,
+.toast .prompt-close:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, .16);
+  transform: scale(1.1);
+}
+.prompt-close:active,
+.form-msg .prompt-close:active,
+.form-error .prompt-close:active,
+.chat-error .prompt-close:active,
+.toast .prompt-close:active { transform: scale(.86); }
+.prompt-close:focus-visible,
+.form-msg .prompt-close:focus-visible,
+.form-error .prompt-close:focus-visible,
+.chat-error .prompt-close:focus-visible,
+.toast .prompt-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+/* ---------------- 表单提示 / 错误提示 / 聊天提示 ---------------- */
+.form-msg,
+.form-error,
+.chat-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  animation: none;
+}
+
+@keyframes promptIn {
+  from { opacity: 0; transform: translateY(-6px) scale(.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.form-msg.prompt-enter,
+.form-error.prompt-enter,
+.chat-error.prompt-enter {
+  animation: promptIn .24s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+/* 关闭：淡出 + 轻微上移 + 高度/内外边距/边框平滑收起，避免下方内容突兀跳动 */
+.form-msg.prompt-closing,
+.form-error.prompt-closing,
+.chat-error.prompt-closing {
+  height: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-top-width: 0 !important;
+  border-bottom-width: 0 !important;
+  opacity: 0 !important;
+  transform: translateY(-5px) scale(.985);
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    height .2s cubic-bezier(.4, 0, .2, 1),
+    margin-top .2s cubic-bezier(.4, 0, .2, 1),
+    margin-bottom .2s cubic-bezier(.4, 0, .2, 1),
+    padding-top .2s cubic-bezier(.4, 0, .2, 1),
+    padding-bottom .2s cubic-bezier(.4, 0, .2, 1),
+    border-top-width .2s ease,
+    border-bottom-width .2s ease,
+    opacity .16s ease,
+    transform .2s cubic-bezier(.4, 0, .2, 1);
+}
+
+/* ---------------- 轻提示（toast） ---------------- */
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  text-align: left;
+}
+.toast .prompt-close { pointer-events: none; }
+.toast.show .prompt-close { pointer-events: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .form-msg.prompt-enter,
+  .form-error.prompt-enter,
+  .chat-error.prompt-enter { animation: none; }
+  .form-msg.prompt-closing,
+  .form-error.prompt-closing,
+  .chat-error.prompt-closing { transition: none !important; }
+  .prompt-close,
+  .form-msg .prompt-close,
+  .form-error .prompt-close,
+  .chat-error .prompt-close,
+  .toast .prompt-close { transition: none; }
+  .prompt-close:hover,
+  .prompt-close:active,
+  .form-msg .prompt-close:hover,
+  .form-msg .prompt-close:active,
+  .form-error .prompt-close:hover,
+  .form-error .prompt-close:active,
+  .chat-error .prompt-close:hover,
+  .chat-error .prompt-close:active,
+  .toast .prompt-close:hover,
+  .toast .prompt-close:active { transform: none; }
+}

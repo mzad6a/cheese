@@ -850,7 +850,7 @@
     .refresh-btn { padding: 0 8px; }
   }
 </style>
-<link rel="stylesheet" href="/site-ui.css">
+<link rel="stylesheet" href="/prompt-ui.css">
 </head>
 <body>
 <div class="app">
@@ -1053,6 +1053,7 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<script src="/prompt-ui.js"></script>
 <script src="/games/shared.js"></script>
 <script>
 (function () {
@@ -1101,6 +1102,7 @@
   var authChecking = false;
   var pageLeaving = false;
   var toastTimer = null;
+  var toastCleanupTimer = null;
   var lastRoomsSig = '';
   var filterGame = 'all';
   var lobbyLoaded = false;
@@ -1136,30 +1138,42 @@
   function showToast(text) {
     var el = $('toast');
     if (!el) return;
-    el.textContent = text;
+    if (window.PromptUI) window.PromptUI.fill(el, text, hideToast);
+    else el.textContent = text;
+    clearTimeout(toastCleanupTimer);
+    toastCleanupTimer = null;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+    toastTimer = setTimeout(hideToast, 2200);
+  }
+
+  function hideToast() {
+    var el = $('toast');
+    if (!el) return;
+    clearTimeout(toastTimer);
+    toastTimer = null;
+    el.classList.remove('show');
+    clearTimeout(toastCleanupTimer);
+    toastCleanupTimer = setTimeout(function () {
+      toastCleanupTimer = null;
+      if (!el.classList.contains('show')) el.textContent = '';
+    }, 220);
   }
 
   function showCreateError(text) {
-    createErrorEl.textContent = text;
-    createErrorEl.classList.remove('hidden');
+    window.PromptUI.show(createErrorEl, text);
   }
 
-  function hideCreateError() {
-    createErrorEl.classList.add('hidden');
-    createErrorEl.textContent = '';
+  function hideCreateError(immediate) {
+    window.PromptUI.hide(createErrorEl, immediate);
   }
 
   function showPickerError(text) {
-    pickerErrorEl.textContent = text;
-    pickerErrorEl.classList.remove('hidden');
+    window.PromptUI.show(pickerErrorEl, text);
   }
 
-  function hidePickerError() {
-    pickerErrorEl.classList.add('hidden');
-    pickerErrorEl.textContent = '';
+  function hidePickerError(immediate) {
+    window.PromptUI.hide(pickerErrorEl, immediate);
   }
 
   function showCreateFailure(text) {

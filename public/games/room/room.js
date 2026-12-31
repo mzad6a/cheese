@@ -87,6 +87,7 @@
     pendingChat: null,
     chatErrorTimer: null,
     toastTimer: null,
+    toastCleanupTimer: null,
     moveLockAt: 0,
     remindPending: false,
     remindCooldownUntil: 0,
@@ -134,10 +135,24 @@
   }
   function showToast(text) {
     if (!toastEl) return;
-    toastEl.textContent = text;
+    if (window.PromptUI) window.PromptUI.fill(toastEl, text, hideToast);
+    else toastEl.textContent = text;
+    clearTimeout(S.toastCleanupTimer);
+    S.toastCleanupTimer = null;
     toastEl.classList.add('show');
     clearTimeout(S.toastTimer);
-    S.toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2400);
+    S.toastTimer = setTimeout(hideToast, 2400);
+  }
+  function hideToast() {
+    if (!toastEl) return;
+    clearTimeout(S.toastTimer);
+    S.toastTimer = null;
+    toastEl.classList.remove('show');
+    clearTimeout(S.toastCleanupTimer);
+    S.toastCleanupTimer = setTimeout(function () {
+      S.toastCleanupTimer = null;
+      if (!toastEl.classList.contains('show')) toastEl.textContent = '';
+    }, 220);
   }
   function colorOf(role) { return role === 'black' ? 1 : role === 'white' ? 2 : 0; }
   function myColor() { return colorOf(S.role); }
@@ -882,10 +897,20 @@
 
   function showChatError(text) {
     if (!chatErrorEl) return;
-    chatErrorEl.textContent = text;
-    chatErrorEl.classList.remove('hidden');
     clearTimeout(S.chatErrorTimer);
-    S.chatErrorTimer = setTimeout(function () { chatErrorEl.classList.add('hidden'); }, 2800);
+    if (window.PromptUI) window.PromptUI.show(chatErrorEl, text, {
+      onClose: function () {
+        clearTimeout(S.chatErrorTimer);
+        S.chatErrorTimer = null;
+        window.PromptUI.hide(chatErrorEl);
+      }
+    });
+    else { chatErrorEl.textContent = text; chatErrorEl.classList.remove('hidden'); }
+    S.chatErrorTimer = setTimeout(function () {
+      S.chatErrorTimer = null;
+      if (window.PromptUI) window.PromptUI.hide(chatErrorEl);
+      else chatErrorEl.classList.add('hidden');
+    }, 2800);
   }
 
   function syncChatCount() {
