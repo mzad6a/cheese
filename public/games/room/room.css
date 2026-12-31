@@ -739,6 +739,11 @@ body {
   padding: 16px;
   animation: fadeIn .2s ease-out;
 }
+.reconnect-overlay.closing {
+  animation: reconnectOut .18s ease-in forwards;
+  pointer-events: none;
+}
+@keyframes reconnectOut { from { opacity: 1; } to { opacity: 0; } }
 .reconnect-spinner {
   width: 30px;
   height: 30px;
@@ -1074,6 +1079,10 @@ body {
   animation: overlayIn .22s ease-out;
 }
 .overlay.hidden { display: none; }
+.overlay.closing {
+  animation: overlayOut .18s ease-in forwards;
+  pointer-events: none;
+}
 .panel {
   position: relative;
   background: #151d2e;
@@ -1086,6 +1095,7 @@ body {
   box-shadow: 0 20px 60px rgba(0,0,0,0.6);
   animation: panelIn .38s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
+.overlay.closing .panel { animation: panelOut .18s ease-in forwards; }
 .panel h2 { margin: 0 0 8px; font-size: 21px; letter-spacing: .5px; color: #f8fafc; }
 .panel p { margin: 0; font-size: 13.5px; line-height: 1.7; color: #94a3b8; word-break: break-word; }
 .panel-actions { display: flex; gap: 10px; margin-top: 20px; }
@@ -1107,9 +1117,14 @@ body {
 .result-actions { display: flex; flex-direction: column; gap: 9px; margin-top: 18px; }
 .result-actions .btn { width: 100%; min-height: 44px; }
 @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlayOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes panelIn {
   0% { transform: scale(0.86) translateY(14px); opacity: 0; }
   100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+@keyframes panelOut {
+  from { opacity: 1; transform: scale(1) translateY(0); }
+  to { opacity: 0; transform: scale(0.92) translateY(10px); }
 }
 @keyframes titlePop {
   0% { transform: scale(0.5); opacity: 0; }
@@ -1208,6 +1223,7 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .stone, .remind-mark, .result-emoji, .title-badge, .btn.pulse, .gate-icon.spin, .msg, .remind-bar, .panel, .overlay, .reconnect-spinner,
+  .overlay.closing, .overlay.closing .panel, .reconnect-overlay, .reconnect-overlay.closing,
   .board.chess .piece, .board.chess .piece-fly, .board.chess .cell::before, .board.chess .cell::after {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;

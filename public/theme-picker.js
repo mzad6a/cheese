@@ -72,6 +72,19 @@
   var overlay = null;
   var lastFocused = null;
   var triggerEl = null;
+  var closeTimer = null;
+  var CLOSE_MS = 190;
+
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function finalizeClose() {
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+    if (!overlay) return;
+    overlay.classList.remove('closing');
+    overlay.classList.add('hidden');
+  }
 
   function onKey(e) {
     if (e.key === 'Escape') {
@@ -153,6 +166,8 @@
 
   function openModal(trigger) {
     ensureModal();
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+    overlay.classList.remove('closing');
     triggerEl = trigger || document.activeElement || null;
     lastFocused = triggerEl;
     if (triggerEl && triggerEl.setAttribute) triggerEl.setAttribute('aria-expanded', 'true');
@@ -166,13 +181,18 @@
   }
 
   function closeModal() {
-    if (!overlay || overlay.classList.contains('hidden')) return;
-    overlay.classList.add('hidden');
+    if (!overlay || overlay.classList.contains('hidden') || overlay.classList.contains('closing')) return;
+    overlay.classList.add('closing');
     document.removeEventListener('keydown', onKey);
     if (triggerEl && triggerEl.setAttribute && triggerEl.id) triggerEl.setAttribute('aria-expanded', 'false');
     if (lastFocused && typeof lastFocused.focus === 'function') {
       try { lastFocused.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
     }
+    if (prefersReducedMotion()) {
+      finalizeClose();
+      return;
+    }
+    closeTimer = setTimeout(finalizeClose, CLOSE_MS);
   }
 
   window.CheeseThemePicker = {

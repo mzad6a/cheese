@@ -1013,17 +1013,55 @@
     setText(rematchBtnEl, iAgreed ? '已同意，等待对手…' : (otherAgreed ? '同意再来一局（交换黑白）' : '再来一局（交换黑白）'));
   }
 
+  /* ---------------- 遮罩层打开 / 关闭动画 ---------------- */
+  var OVERLAY_CLOSE_MS = 190;
+  var overlayCloseTimers = {};
+
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function overlayOpen(el, key) {
+    if (!el) return;
+    var t = overlayCloseTimers[key];
+    if (t) { clearTimeout(t); overlayCloseTimers[key] = null; }
+    el.classList.remove('closing');
+    el.classList.remove('hidden');
+  }
+
+  function overlayHideImmediate(el, key) {
+    if (!el) return;
+    var t = overlayCloseTimers[key];
+    if (t) { clearTimeout(t); overlayCloseTimers[key] = null; }
+    el.classList.remove('closing');
+    el.classList.add('hidden');
+  }
+
+  function overlayClose(el, key) {
+    if (!el || el.classList.contains('hidden')) return;
+    if (el.classList.contains('closing')) return;
+    if (prefersReducedMotion()) { overlayHideImmediate(el, key); return; }
+    el.classList.add('closing');
+    var t = overlayCloseTimers[key];
+    if (t) clearTimeout(t);
+    overlayCloseTimers[key] = setTimeout(function () {
+      overlayCloseTimers[key] = null;
+      el.classList.remove('closing');
+      el.classList.add('hidden');
+    }, OVERLAY_CLOSE_MS);
+  }
+
   function openResultOverlay() {
     if (!S.room || S.room.status !== 'finished') return;
     S.resultOpen = true;
     renderResultContent();
-    resultOverlayEl.classList.remove('hidden');
+    overlayOpen(resultOverlayEl, 'result');
   }
 
   function closeResultOverlay() {
     if (!S.resultOpen) return;
     S.resultOpen = false;
-    resultOverlayEl.classList.add('hidden');
+    overlayClose(resultOverlayEl, 'result');
     if (S.room && S.room.status === 'finished') S.resultDismissedKey = resultKeyOf(S.room);
   }
 
@@ -1038,13 +1076,13 @@
         // 每局结束自动弹一次结算
         S.resultKeyShown = key;
         S.resultOpen = true;
-        resultOverlayEl.classList.remove('hidden');
+        overlayOpen(resultOverlayEl, 'result');
       } else if (S.resultOpen) {
-        resultOverlayEl.classList.remove('hidden');
+        overlayOpen(resultOverlayEl, 'result');
       }
     } else {
       S.resultOpen = false;
-      resultOverlayEl.classList.add('hidden');
+      overlayClose(resultOverlayEl, 'result');
       resultStripEl.classList.add('hidden');
     }
   }
@@ -1074,12 +1112,12 @@
     setText(confirmDescEl, desc);
     setText(confirmOkEl, okLabel);
     S.confirmOpen = true;
-    confirmOverlayEl.classList.remove('hidden');
+    overlayOpen(confirmOverlayEl, 'confirm');
   }
 
   function closeConfirm() {
     S.confirmOpen = false;
-    confirmOverlayEl.classList.add('hidden');
+    overlayClose(confirmOverlayEl, 'confirm');
   }
 
   function requestLeave() {
@@ -1125,10 +1163,14 @@
     S.gateState = o;
     roomMainEl.classList.add('hidden');
     leaveBtnEl.classList.add('hidden');
-    resultOverlayEl.classList.add('hidden');
-    confirmOverlayEl.classList.add('hidden');
+    overlayHideImmediate(resultOverlayEl, 'result');
+    overlayHideImmediate(confirmOverlayEl, 'confirm');
+    overlayHideImmediate(promoOverlayEl, 'promo');
+    overlayHideImmediate(reconnectOverlayEl, 'reconnect');
     S.resultOpen = false;
     S.confirmOpen = false;
+    S.promoOpen = false;
+    S.pendingPromo = null;
     gateEl.classList.remove('hidden');
     gateIconEl.textContent = o.icon || '⏳';
     gateIconEl.className = 'gate-icon' + (o.spin ? ' spin' : '');
@@ -1176,7 +1218,8 @@
     setText(connTextEl, state === 'online' ? '在线' : state === 'connecting' ? '连接中' : '重连中…');
     chatSendEl.disabled = !!S.guest || state !== 'online';
     var showOverlay = !!S.hasState && state !== 'online' && !S.ended && !S.pageLeaving && !S.leaving;
-    reconnectOverlayEl.classList.toggle('hidden', !showOverlay);
+    if (showOverlay) overlayOpen(reconnectOverlayEl, 'reconnect');
+    else overlayClose(reconnectOverlayEl, 'reconnect');
     if (state === 'connecting' && S.hasState && S.reconnectAttempt > 1) {
       setText(reconnectTextEl, '正在重新连接（第 ' + S.reconnectAttempt + ' 次）…');
     } else {
@@ -1403,7 +1446,8 @@
       var bkey = roomGame + ':' + msg.room.id + ':' + (msg.room.round || 1) + ':' + (msg.room.moveCount || 0) + ':' + (msg.room.turn || 0) + ':' + msg.room.status;
       if (S.chessBoardKey && bkey !== S.chessBoardKey) {
         clearChessSelection();
-        closePromoOverlay(true);
+        // 走子/换局/结束后关闭升变弹窗也走淡出动画，避免新状态一到就直接消失
+        closePromoOverlay(false);
       }
       S.chessBoardKey = bkey;
     } else {
@@ -1422,7 +1466,7 @@
     S.gateState = null;
     roomMainEl.classList.remove('hidden');
     leaveBtnEl.classList.remove('hidden');
-    reconnectOverlayEl.classList.add('hidden');
+    overlayClose(reconnectOverlayEl, 'reconnect');
 
     ensureBoardDom();
     applyBoardSize();
@@ -1617,18 +1661,19 @@
   function openPromoOverlay(pending) {
     S.pendingPromo = pending;
     S.promoOpen = true;
-    promoOverlayEl.classList.remove('hidden');
+    overlayOpen(promoOverlayEl, 'promo');
   }
 
   function closePromoOverlay(immediate) {
     S.promoOpen = false;
     S.pendingPromo = null;
-    promoOverlayEl.classList.add('hidden');
+    if (immediate) overlayHideImmediate(promoOverlayEl, 'promo');
+    else overlayClose(promoOverlayEl, 'promo');
   }
 
   function cancelPromo() {
     if (!S.promoOpen) return;
-    closePromoOverlay(true);
+    closePromoOverlay(false);
     clearChessSelection();
     if (S.room && isChess()) renderChessBoard();
   }
@@ -1637,7 +1682,7 @@
     var pp = S.pendingPromo;
     if (!pp) return;
     var want = String(type || '').toLowerCase();
-    closePromoOverlay(true);
+    closePromoOverlay(false);
     clearChessSelection();
     renderChessBoard();
     if (pp.mode === 'remind') sendChessRemind(pp.from, pp.to, want);

@@ -101,14 +101,42 @@
     transition: background .15s, color .15s, box-shadow .2s;
   }
   .tab:hover { color: #e2e8f0; }
+  .tab:active { transform: scale(0.98); }
   .tab.active {
     background: var(--accent-grad, linear-gradient(135deg, #2563eb, #1d4ed8));
     color: #fff;
-    box-shadow: 0 4px 14px rgba(var(--accent-rgb, 37, 99, 235),0.4);
+    box-shadow: 0 4px 14px rgba(var(--accent-rgb, 37, 99, 235),0.4), 0 0 0 1px rgba(255,255,255,0.16) inset;
   }
+  .tab.active:hover { color: #fff; filter: brightness(1.05); }
 
   /* 表单 */
   .form { padding-top: 2px; }
+
+  /* 登录 / 注册表单切换动画 */
+  .tab-stage {
+    position: relative;
+    transition: height .28s cubic-bezier(.2,.8,.2,1);
+  }
+  .tab-panel { position: relative; }
+  .tab-panel.tab-entering {
+    animation: tabIn .28s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .tab-panel.tab-leaving {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+    animation: tabOut .2s ease-in forwards;
+  }
+  @keyframes tabIn {
+    from { opacity: 0; transform: translate3d(var(--tab-dx, 16px), 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes tabOut {
+    from { opacity: 1; transform: translate3d(0, 0, 0); }
+    to { opacity: 0; transform: translate3d(calc(var(--tab-dx, 16px) * -1), 0, 0); }
+  }
   .field { margin-top: 16px; }
   .field-label {
     display: block;
@@ -289,7 +317,13 @@
     from { opacity: 0; transform: translateY(10px); }
     to   { opacity: 1; transform: translateY(0); }
   }
+  @media (prefers-reduced-motion: reduce) {
+    .tab-stage { transition: none; }
+    .tab-panel.tab-entering, .tab-panel.tab-leaving { animation: none; }
+    .tab { transition: none; }
+  }
 </style>
+<link rel="stylesheet" href="/site-ui.css">
 </head>
 <body>
 <div class="app">
@@ -305,8 +339,9 @@
       <button type="button" class="tab" id="tabRegister" data-tab="register" role="tab" aria-selected="false">注册</button>
     </div>
 
+    <div class="tab-stage" id="tabStage">
     <!-- 登录 -->
-    <form id="loginForm" class="form" novalidate autocomplete="on">
+    <form id="loginForm" class="form tab-panel" novalidate autocomplete="on">
       <div class="field">
         <label class="field-label" for="loginUsername">用户名</label>
         <input id="loginUsername" name="username" type="text" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false" placeholder="输入你的用户名" required>
@@ -331,7 +366,7 @@
     </form>
 
     <!-- 注册 -->
-    <form id="registerForm" class="form hidden" novalidate autocomplete="off">
+    <form id="registerForm" class="form tab-panel hidden" novalidate autocomplete="off">
       <div class="field">
         <label class="field-label" for="regUsername">用户名</label>
         <input id="regUsername" name="username" type="text" autocomplete="username" maxlength="20" autocapitalize="off" spellcheck="false" placeholder="3~20 位字母、数字或下划线" required>
@@ -367,6 +402,7 @@
       <button id="registerSubmit" type="submit" class="submit-btn">注 册</button>
       <div id="registerMsg" class="form-msg hidden" role="status" aria-live="polite"></div>
     </form>
+    </div>
 
     <p class="auth-tip">登录状态会通过 Cookie 保存在本机浏览器中（30 天有效），可在「账号设置」中管理。<br>请先阅读并同意 <a href="/terms/" target="_blank" rel="noopener">《用户协议》</a>。</p>
   </div>
@@ -457,6 +493,9 @@
   var loginAgreeRow = document.getElementById('loginAgreeRow');
   var regAgree = document.getElementById('regAgree');
   var regAgreeRow = document.getElementById('regAgreeRow');
+  var tabStage = document.getElementById('tabStage');
+  var tabAnimTimer = null;
+  var tabLeaveForm = null;
   var AGREE_MSG = '请先阅读并勾选同意《用户协议》';
 
   var state = {
@@ -511,19 +550,68 @@
 
   /* ---------------- 选项卡 ---------------- */
 
+  function finishTabTransition() {
+    if (tabAnimTimer) { clearTimeout(tabAnimTimer); tabAnimTimer = null; }
+    if (tabLeaveForm) {
+      tabLeaveForm.classList.add('hidden');
+      tabLeaveForm.classList.remove('tab-leaving');
+      tabLeaveForm.style.removeProperty('--tab-dx');
+      tabLeaveForm = null;
+    }
+    [loginForm, registerForm].forEach(function (f) {
+      f.classList.remove('tab-entering');
+      f.style.removeProperty('--tab-dx');
+    });
+    tabStage.style.height = '';
+  }
+
   function switchTab(name) {
     var isLogin = name === 'login';
-    activeTab = isLogin ? 'login' : 'register';
-    tabLogin.classList.toggle('active', isLogin);
-    tabRegister.classList.toggle('active', !isLogin);
-    tabLogin.setAttribute('aria-selected', isLogin ? 'true' : 'false');
-    tabRegister.setAttribute('aria-selected', !isLogin ? 'true' : 'false');
-    loginForm.classList.toggle('hidden', !isLogin);
-    registerForm.classList.toggle('hidden', isLogin);
+    var nextTab = isLogin ? 'login' : 'register';
+    if (nextTab === activeTab) return;
+    var toForm = isLogin ? loginForm : registerForm;
+    var fromForm = isLogin ? registerForm : loginForm;
+    // 上一次切换尚未结束就再次点击时，先把旧动画收尾，避免两个表单叠加
+    if (tabAnimTimer || tabLeaveForm) finishTabTransition();
+
+    activeTab = nextTab;
+    var oldHeight = tabStage.offsetHeight;
     hideMsg(loginMsg);
     hideMsg(registerMsg);
     loginAgreeRow.classList.remove('invalid');
     regAgreeRow.classList.remove('invalid');
+    tabLogin.classList.toggle('active', isLogin);
+    tabRegister.classList.toggle('active', !isLogin);
+    tabLogin.setAttribute('aria-selected', isLogin ? 'true' : 'false');
+    tabRegister.setAttribute('aria-selected', !isLogin ? 'true' : 'false');
+
+    // 离场表单绝对定位脱离文档流，进场表单决定容器的新高度
+    fromForm.classList.add('tab-leaving');
+    toForm.classList.remove('hidden');
+    var dx = isLogin ? -18 : 18;
+    fromForm.style.setProperty('--tab-dx', dx + 'px');
+    toForm.style.setProperty('--tab-dx', dx + 'px');
+    void tabStage.offsetWidth;
+    toForm.classList.add('tab-entering');
+    var newHeight = tabStage.scrollHeight;
+    tabStage.style.height = oldHeight + 'px';
+    void tabStage.offsetHeight;
+    tabStage.style.height = newHeight + 'px';
+    tabLeaveForm = fromForm;
+
+    var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    tabAnimTimer = setTimeout(function () {
+      tabAnimTimer = null;
+      if (tabLeaveForm) {
+        tabLeaveForm.classList.add('hidden');
+        tabLeaveForm.classList.remove('tab-leaving');
+        tabLeaveForm.style.removeProperty('--tab-dx');
+        tabLeaveForm = null;
+      }
+      toForm.classList.remove('tab-entering');
+      toForm.style.removeProperty('--tab-dx');
+      tabStage.style.height = '';
+    }, reduce ? 0 : 300);
     // 每个选项卡的 Turnstile 只在它可见时才渲染，避免隐藏容器里尺寸异常
     renderActiveTurnstile();
   }
