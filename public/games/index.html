@@ -708,7 +708,8 @@
 
   .picker-panel { max-width: 360px; text-align: left; }
   .picker-panel h2, .picker-panel > p { text-align: center; }
-  .picker-panel .form-error { margin: 0 0 12px; }
+  .picker-panel .form-error { margin: 12px 0 0; text-align: center; }
+  .picker-panel .form-error:not(.hidden) + .picker-note { margin-top: 10px; }
   .picker-note {
     margin-top: 12px;
     text-align: center;
@@ -1043,9 +1044,9 @@
     <h2 id="pickerTitle">选择要玩的游戏</h2>
     <p id="pickerDesc">选择联机游戏后创建房间，邀请好友加入</p>
     <div id="gameOptions" class="game-options" role="radiogroup" aria-label="联机游戏"></div>
-    <div id="pickerError" class="form-error hidden" role="alert"></div>
     <button id="pickerConfirm" class="primary" type="button">创建房间</button>
     <button id="pickerCancel" class="ghost" type="button">取消</button>
+    <div id="pickerError" class="form-error hidden" role="alert"></div>
     <div class="picker-note">更多联机游戏会陆续加入</div>
   </div>
 </div>

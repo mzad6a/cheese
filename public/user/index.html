@@ -690,8 +690,8 @@
           <label class="field-label" for="nicknameInput">昵称</label>
           <input id="nicknameInput" type="text" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="2~20 位中文、字母、数字或下划线">
           <div class="field-note">用于展示，可修改；只能包含中文、字母、数字和下划线，不能与其他用户重复</div>
-          <div id="nicknameMsg" class="form-msg hidden"></div>
           <button id="nicknameSave" type="button" class="submit-btn">保存昵称</button>
+          <div id="nicknameMsg" class="form-msg hidden" role="status" aria-live="polite"></div>
         </div>
 
         <div class="field">
@@ -701,8 +701,8 @@
             <span class="field-note">会显示在你的用户主页上</span>
             <span id="signatureCount" class="char-count">0/60</span>
           </div>
-          <div id="signatureMsg" class="form-msg hidden"></div>
           <button id="signatureSave" type="button" class="submit-btn">保存个性签名</button>
+          <div id="signatureMsg" class="form-msg hidden" role="status" aria-live="polite"></div>
         </div>
           </div>
         </div>
@@ -744,8 +744,8 @@
                 <span id="feedbackCount" class="char-count">0/1000</span>
               </div>
             </div>
-            <div id="feedbackMsg" class="form-msg hidden"></div>
             <button id="feedbackSubmit" type="button" class="submit-btn">提交反馈</button>
+            <div id="feedbackMsg" class="form-msg hidden" role="status" aria-live="polite"></div>
             <div class="sub-head">
               <span class="field-label" style="margin:0;">我的反馈</span>
               <button id="myFeedbackRefresh" type="button" class="text-btn">刷新</button>
@@ -787,8 +787,8 @@
             <button type="button" class="pw-toggle" data-target="newPassword2" aria-label="显示密码">👁</button>
           </div>
         </div>
-        <div id="passwordMsg" class="form-msg hidden"></div>
         <button id="passwordSave" type="button" class="submit-btn">修改密码</button>
+        <div id="passwordMsg" class="form-msg hidden" role="status" aria-live="polite"></div>
       </div>
         </div>
       </div>
@@ -804,8 +804,8 @@
         <div class="card-body-inner">
           <div class="card-body">
         <p class="card-desc">登录凭证是保存在本机浏览器 Cookie 中的自动登录令牌。重置后，所有其他设备上的登录会立即失效，当前设备会换发新的凭证并保持登录。</p>
-        <div id="resetMsg" class="form-msg hidden"></div>
         <button id="resetCred" type="button" class="secondary-btn">重置登录凭证</button>
+        <div id="resetMsg" class="form-msg hidden" role="status" aria-live="polite"></div>
       </div>
         </div>
       </div>
@@ -851,8 +851,8 @@
           <input id="adminTitle" type="text" maxlength="10" autocomplete="off" spellcheck="false" placeholder="1~10 位中文、字母、数字、下划线或短横线（留空=清除）">
           <div class="field-note">例如：作者、管理员、测试员</div>
         </div>
-        <div id="adminMsg" class="form-msg hidden"></div>
         <button id="adminTitleSave" type="button" class="submit-btn">保存头衔</button>
+        <div id="adminMsg" class="form-msg hidden" role="status" aria-live="polite"></div>
       </div>
         </div>
       </div>
@@ -879,8 +879,8 @@
             <button type="button" class="pw-toggle" data-target="deletePassword" aria-label="显示密码">👁</button>
           </div>
         </div>
-        <div id="deleteMsg" class="form-msg hidden"></div>
         <button id="deleteAccountBtn" type="button" class="danger-btn">永久注销账号</button>
+        <div id="deleteMsg" class="form-msg hidden" role="status" aria-live="polite"></div>
       </div>
         </div>
       </div>
