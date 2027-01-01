@@ -79,6 +79,7 @@
 
   /* 选项卡 */
   .tabs {
+    position: relative;
     display: flex;
     gap: 4px;
     padding: 4px;
@@ -86,7 +87,23 @@
     background: rgba(255,255,255,0.05);
     border: 1px solid rgba(255,255,255,0.07);
   }
+  .tab-indicator {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc(50% - 6px);
+    border-radius: 9px;
+    background: var(--accent-grad, linear-gradient(135deg, #2563eb, #1d4ed8));
+    box-shadow: 0 4px 14px rgba(var(--accent-rgb, 37, 99, 235),0.4);
+    transform: translate3d(0, 0, 0);
+    transition: transform .34s cubic-bezier(.22,.8,.22,1);
+    pointer-events: none;
+  }
+  .tabs[data-active="register"] .tab-indicator { transform: translate3d(calc(100% + 4px), 0, 0); }
   .tab {
+    position: relative;
+    z-index: 1;
     flex: 1;
     padding: 10px 0;
     border: none;
@@ -98,42 +115,43 @@
     font-family: inherit;
     letter-spacing: 2px;
     cursor: pointer;
-    transition: background .15s, color .15s, box-shadow .2s;
+    transition: color .2s ease;
   }
   .tab:hover { color: #e2e8f0; }
-  .tab.active {
-    background: var(--accent-grad, linear-gradient(135deg, #2563eb, #1d4ed8));
-    color: #fff;
-    box-shadow: 0 4px 14px rgba(var(--accent-rgb, 37, 99, 235),0.4);
-  }
+  .tab.active { color: #fff; }
 
   /* 表单 */
   .form { padding-top: 2px; }
 
-  /* 登录 / 注册表单切换动画 */
+  /* 登录 / 注册表单切换动画：两张纸轻轻叠换，旧纸略微退后淡出，新纸从下方浮上来 */
   .tab-stage {
     position: relative;
-    transition: height .28s cubic-bezier(.2,.8,.2,1);
+    transition: height .32s cubic-bezier(.22,.8,.22,1);
   }
+  .tab-stage.tab-switching { overflow: hidden; }
   .tab-panel { position: relative; }
-  .tab-panel.tab-entering {
-    animation: tabIn .28s cubic-bezier(.2,.8,.2,1) both;
-  }
-  .tab-panel.tab-leaving {
+  .tab-stage.tab-switching > .tab-panel {
     position: absolute;
     top: 0;
     left: 0;
     right: 0;
+  }
+  .tab-panel.tab-entering {
+    z-index: 2;
+    animation: tabIn .32s cubic-bezier(.22,.75,.25,1) both;
+  }
+  .tab-panel.tab-leaving {
+    z-index: 1;
     pointer-events: none;
-    animation: tabOut .2s ease-in forwards;
+    animation: tabOut .28s cubic-bezier(.4, 0, .2, 1) forwards;
   }
   @keyframes tabIn {
-    from { opacity: 0; transform: translate3d(var(--tab-dx, 16px), 0, 0); }
-    to { opacity: 1; transform: translate3d(0, 0, 0); }
+    from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.985); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   }
   @keyframes tabOut {
-    from { opacity: 1; transform: translate3d(0, 0, 0); }
-    to { opacity: 0; transform: translate3d(calc(var(--tab-dx, 16px) * -1), 0, 0); }
+    from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    to { opacity: 0; transform: translate3d(0, -5px, 0) scale(.99); }
   }
   .field { margin-top: 16px; }
   .field-label {
@@ -316,7 +334,7 @@
     to   { opacity: 1; transform: translateY(0); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .tab-stage { transition: none; }
+    .tab-stage, .tab-indicator { transition: none; }
     .tab-panel.tab-entering, .tab-panel.tab-leaving { animation: none; }
     .tab { transition: none; }
   }
@@ -332,7 +350,8 @@
   </div>
 
   <div class="auth-card">
-    <div class="tabs" role="tablist">
+    <div class="tabs" id="tabs" role="tablist" data-active="login">
+      <span class="tab-indicator" aria-hidden="true"></span>
       <button type="button" class="tab active" id="tabLogin" data-tab="login" role="tab" aria-selected="true">登录</button>
       <button type="button" class="tab" id="tabRegister" data-tab="register" role="tab" aria-selected="false">注册</button>
     </div>
@@ -472,6 +491,7 @@
 
   /* ---------------- DOM ---------------- */
 
+  var tabsEl = document.getElementById('tabs');
   var tabLogin = document.getElementById('tabLogin');
   var tabRegister = document.getElementById('tabRegister');
   var loginForm = document.getElementById('loginForm');
@@ -512,7 +532,8 @@
   }
 
   function showMsg(el, text, type) {
-    el.className = 'form-msg ' + (type === 'ok' ? 'ok' : 'error');
+    el.classList.remove('ok', 'error');
+    el.classList.add(type === 'ok' ? 'ok' : 'error');
     window.PromptUI.show(el, text);
   }
 
@@ -558,13 +579,12 @@
     if (tabLeaveForm) {
       tabLeaveForm.classList.add('hidden');
       tabLeaveForm.classList.remove('tab-leaving');
-      tabLeaveForm.style.removeProperty('--tab-dx');
       tabLeaveForm = null;
     }
     [loginForm, registerForm].forEach(function (f) {
       f.classList.remove('tab-entering');
-      f.style.removeProperty('--tab-dx');
     });
+    tabStage.classList.remove('tab-switching');
     tabStage.style.height = '';
   }
 
@@ -583,22 +603,20 @@
     hideMsg(registerMsg);
     loginAgreeRow.classList.remove('invalid');
     regAgreeRow.classList.remove('invalid');
+    tabsEl.dataset.active = nextTab;
     tabLogin.classList.toggle('active', isLogin);
     tabRegister.classList.toggle('active', !isLogin);
     tabLogin.setAttribute('aria-selected', isLogin ? 'true' : 'false');
     tabRegister.setAttribute('aria-selected', !isLogin ? 'true' : 'false');
 
-    // 离场表单绝对定位脱离文档流，进场表单决定容器的新高度
+    // 两张“纸”重叠：旧表单留在原位轻轻淡出，新表单浮上来并决定容器的新高度
+    tabStage.style.height = oldHeight + 'px';
+    tabStage.classList.add('tab-switching');
     fromForm.classList.add('tab-leaving');
     toForm.classList.remove('hidden');
-    var dx = isLogin ? -18 : 18;
-    fromForm.style.setProperty('--tab-dx', dx + 'px');
-    toForm.style.setProperty('--tab-dx', dx + 'px');
-    void tabStage.offsetWidth;
-    toForm.classList.add('tab-entering');
-    var newHeight = tabStage.scrollHeight;
-    tabStage.style.height = oldHeight + 'px';
+    var newHeight = toForm.offsetHeight;
     void tabStage.offsetHeight;
+    toForm.classList.add('tab-entering');
     tabStage.style.height = newHeight + 'px';
     tabLeaveForm = fromForm;
 
@@ -608,13 +626,12 @@
       if (tabLeaveForm) {
         tabLeaveForm.classList.add('hidden');
         tabLeaveForm.classList.remove('tab-leaving');
-        tabLeaveForm.style.removeProperty('--tab-dx');
         tabLeaveForm = null;
       }
       toForm.classList.remove('tab-entering');
-      toForm.style.removeProperty('--tab-dx');
+      tabStage.classList.remove('tab-switching');
       tabStage.style.height = '';
-    }, reduce ? 0 : 300);
+    }, reduce ? 0 : 330);
     // 每个选项卡的 Turnstile 只在它可见时才渲染，避免隐藏容器里尺寸异常
     renderActiveTurnstile();
   }

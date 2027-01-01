@@ -1,6 +1,7 @@
 /* 芝士星球 · 提示消息统一样式
  * 1. 所有提示（表单提示 / 错误提示 / 聊天提示 / 轻提示）最右侧带关闭按钮 ×
- * 2. 提示出现、关闭（含点击 × 与自动消失）都有过渡动画，收起时高度平滑折叠
+ * 2. 提示出现与关闭都带高度、内外边距、边框、透明度与位移的过渡动画，
+ *    出现时不会让下拉栏 / 卡片高度瞬间变长，收起时也不会瞬间变短
  * 在页面自身样式之后加载。
  */
 
@@ -77,14 +78,32 @@
   animation: none;
 }
 
+/* 首次出现：透明度 + 轻微位移由 promptIn 负责，高度/间距由 JS + .prompt-expanding 过渡 */
 @keyframes promptIn {
-  from { opacity: 0; transform: translateY(-6px) scale(.985); }
+  from { opacity: 0; transform: translateY(-5px) scale(.985); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 .form-msg.prompt-enter,
 .form-error.prompt-enter,
 .chat-error.prompt-enter {
-  animation: promptIn .24s cubic-bezier(.2, .8, .2, 1) both;
+  animation: promptIn .26s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+/* 展开 / 已有提示平滑改高度：高度与可折叠间距使用同一套缓动，避免父级下拉栏瞬间变长 */
+.form-msg.prompt-expanding,
+.form-error.prompt-expanding,
+.chat-error.prompt-expanding {
+  overflow: hidden;
+  transition:
+    height .28s cubic-bezier(.2, .8, .2, 1),
+    margin-top .28s cubic-bezier(.2, .8, .2, 1),
+    margin-bottom .28s cubic-bezier(.2, .8, .2, 1),
+    padding-top .28s cubic-bezier(.2, .8, .2, 1),
+    padding-bottom .28s cubic-bezier(.2, .8, .2, 1),
+    border-top-width .22s ease,
+    border-bottom-width .22s ease,
+    opacity .22s ease,
+    transform .26s cubic-bezier(.2, .8, .2, 1);
 }
 
 /* 关闭：淡出 + 轻微上移 + 高度/内外边距/边框平滑收起，避免下方内容突兀跳动 */
@@ -99,7 +118,7 @@
   border-top-width: 0 !important;
   border-bottom-width: 0 !important;
   opacity: 0 !important;
-  transform: translateY(-5px) scale(.985);
+  transform: translateY(-5px) scale(.985) !important;
   overflow: hidden;
   pointer-events: none;
   transition:
@@ -129,6 +148,9 @@
   .form-msg.prompt-enter,
   .form-error.prompt-enter,
   .chat-error.prompt-enter { animation: none; }
+  .form-msg.prompt-expanding,
+  .form-error.prompt-expanding,
+  .chat-error.prompt-expanding,
   .form-msg.prompt-closing,
   .form-error.prompt-closing,
   .chat-error.prompt-closing { transition: none !important; }

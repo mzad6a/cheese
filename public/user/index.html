@@ -1003,7 +1003,8 @@
   /* ---------------- 消息 ---------------- */
 
   function showMsg(el, text, type) {
-    el.className = 'form-msg ' + (type === 'ok' ? 'ok' : 'error');
+    el.classList.remove('ok', 'error');
+    el.classList.add(type === 'ok' ? 'ok' : 'error');
     window.PromptUI.show(el, text);
   }
 
